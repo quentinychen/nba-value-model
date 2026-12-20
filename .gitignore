@@ -1,0 +1,11 @@
+# virtual environment
+.venv/
+# raw API downloads (rebuildable, and large)
+data/raw/
+# third-party benchmark files (DARKO, BPM): not ours to redistribute
+data/external/
+# private learning notes: they live in their own private repo
+learning/
+# Python caches
+__pycache__/
+*.pyc
