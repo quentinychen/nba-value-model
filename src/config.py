@@ -147,3 +147,38 @@ NAME_ALIASES = {
 # slot and two-way pay by rule, so they're left out of the fit.
 MARKET_TYPES = ["Veteran", "Minimum"]
 CONTRACT_CHART_SEASONS = ["2025-26", CURRENT_SEASON]
+
+# ---- Championship archetypes (phase 4) -----------------------------------
+# A team's rotation = its 8 players with the most regular-season minutes FOR
+# THAT TEAM (from the on/off files, so traded players count only where they
+# played). Regular season, not playoffs, so every team (and this season's)
+# is described the same way, with nothing that was only known afterwards.
+ROTATION_SIZE = 8
+DEPTH_SLOTS = (6, 8)  # depth = average value of the 6th to 8th best players
+# Conference finals = playoff round 3. "Contender" in this phase means a team
+# that reached it: 4 a season, about 52 since 2013-14.
+CONTENDER_ROUND = 3
+# What each team-season is described by. Every one is z-scored within the
+# season across all 30 teams, so a 2014 roster is compared to its own league.
+ARCHETYPE_FEATURES = [
+    "STAR1",        # best player's value score
+    "STAR2",        # second-best player's value score
+    "DEPTH",        # average value of the 6th to 8th best
+    "THREE_RATE",   # share of the rotation's shots that are threes (minutes-weighted)
+    "RIM_PROTECT",  # blocks per 100 possessions (minutes-weighted)
+    "DEFENSE",      # pillar D, tracking and on/off defense (minutes-weighted)
+    "BIG_SHARE",    # share of rotation minutes played by Rim bigs and Frontcourt hubs
+]
+N_ARCHETYPES = 3
+# Our guess at what each archetype looks like, in the z-scores above (same
+# order). Clusters get the closest name, one each, as with roles in phase 2.
+# First guesses were checked against the real centres on Dec 20, 2026 (on
+# 2013-14 to 2024-25 finalists) and renamed to fit.
+ARCHETYPE_PROTOTYPES = {
+    "One star and shooters": [1.2, 0.3, -0.4, 0.6, -0.5, -0.3, -0.4],  # LeBron's Cavs, Butler's Heat
+    "Two-star core":         [1.7, 2.0, 0.3, 0.8, 0.8, 1.3, -0.7],     # Warriors 2015-19
+    "Deep two-way":          [0.0, 0.2, 1.4, 0.3, 0.5, 1.0, 0.0],      # Spurs 2014, Raptors 2019, Celtics 2024
+}
+# Logistic regression penalty strengths tried (bigger = coefficients pulled
+# harder toward 0). Picked inside each training fold, never on the test season.
+LOGIT_ALPHA_GRID = [0.3, 1, 3, 10, 30, 100]

@@ -1,6 +1,6 @@
 # NBA player value model
 
-A Python model that grades every NBA player from 2013-14 to the current 2026-27 season on one value score built from box-score, tracking and on/off stats, with weights learned from team results, then flags players who are better or worse than their scoring suggests, and which contracts give teams the most for their money. Data comes from stats.nba.com through [nba_api](https://github.com/swar/nba_api); the pipeline rebuilds from a local cache with one command.
+A Python model that grades every NBA player from 2013-14 to the current 2026-27 season on one value score built from box-score, tracking and on/off stats, with weights learned from team results, then flags players who are better or worse than their scoring suggests, which contracts give teams the most for their money, and how championship contenders are built. Data comes from stats.nba.com through [nba_api](https://github.com/swar/nba_api); the pipeline rebuilds from a local cache with one command.
 
 ![Value vs points per game, 2025-26](outputs/value_vs_ppg_2025-26.png)
 
@@ -42,6 +42,37 @@ Each dot is a graded player, placed by salary (% of the cap) and **value added**
 
 Every player-season, with salary, tag, fair pay and surplus, is in [outputs/contract_value.csv](outputs/contract_value.csv). Surplus in millions is shown at the 2026-27 cap so seasons compare.
 
+## Championship archetypes (phase 4)
+
+![Three ways conference finalists were built](outputs/archetype_profiles.png)
+
+Each team-season is described by its **rotation**, the 8 players with the most regular-season minutes for that team: its best and second-best player's value score, its depth (the 6th to 8th best), its three-point rate, rim protection, defense, and the share of minutes played by big men. Every number is compared with the other teams that season. K-Means then groups the 52 conference finalists from 2013-14 to 2025-26 into three types:
+
+| Archetype | What it looks like | Examples | Finalists | Made the Finals | Titles |
+|---|---|---|---|---|---|
+| **Two-star core** | Two stars (both about 2 standard deviations above an average team's), elite defense, few minutes for big men | Warriors 2015-18, 2020 Lakers, 2025 Thunder | 13 | 8 | 6 |
+| **Deep two-way** | No standout star, but the deepest bench and strong defense | 2014 Spurs, 2019 Raptors, 2024 Celtics | 18 | 7 | 4 |
+| **One star and shooters** | One star, threes around him, below-average defense and rim protection | LeBron's Cavaliers, 2023 Nuggets, 2026 Knicks | 21 | 11 | 3 |
+
+- **Two stars win titles most often:** 6 of 13 two-star finalists won it all, against 7 of the other 39. With this few teams that gap is suggestive, not proven (Fisher's exact test, p = 0.06).
+- **Stars, not depth, separate the Finals teams from the conference finals losers.** Teams that reached the Finals had a best player 1.26 standard deviations above an average team's, against 0.68 for teams that lost a round earlier. Their depth was about the same (0.43 vs 0.36).
+- **The types blur into each other.** The silhouette score is 0.19 (under 0.25 means weak groups), so these are three corners of a continuum rather than clean boxes. They are stable, though: re-clustering random 80% samples puts the same teams together 91% of the time.
+
+**Does roster build predict a deep run?** A logistic regression of "reached the conference finals" was trained on all seasons but one and tested on the season it never saw, for every season. It has to beat the team's plain regular-season net rating:
+
+| Predicting conference finalists, unseen seasons | Log loss (lower is better) | AUC | Real finalists among each season's top 4 |
+|---|---|---|---|
+| Base rate, no model | 0.393 | 0.50 | 0.5 |
+| Net rating only | 0.264 | 0.889 | 2.15 |
+| Roster build only | 0.299 | 0.832 | 1.69 |
+| Net rating + roster build | **0.256** | **0.894** | 2.00 |
+
+Roster build alone does far better than chance, but net rating does better still, and adding roster build to net rating improves the probabilities only slightly. Of the roster features, only the best player's score (and, negatively, minutes to big men) adds much once net rating is known. **So the archetypes mostly describe contenders rather than predict them:** good regular-season teams make deep runs, and the best player is the one part of roster build that adds to that.
+
+![Contender chances, 2026-27 so far](outputs/contenders_2026-27.png)
+
+**This season so far:** San Antonio (72%), Boston (66%) and the Lakers (57%) have the best chance of reaching the conference finals, then Houston (40%). San Antonio and the Lakers are closest to the two-star core. These numbers move as the season goes on, and a star who has missed games (Anthony Edwards so far) drops out of his team's rotation. The full table is in [outputs/contenders_2026-27.csv](outputs/contenders_2026-27.csv) and every finalist's archetype is in [outputs/finalist_archetypes.csv](outputs/finalist_archetypes.csv).
+
 ## How well it works
 
 **Against winning.** The pillar weights are learned by predicting each team's *next-season* net rating from its players' previous-season pillars, testing on one held-out season at a time:
@@ -80,7 +111,7 @@ pip install -r requirements.txt
 python run_all.py
 ```
 
-The first run downloads about 530 tables from stats.nba.com plus three salary files from GitHub (about 25 minutes, sleeping between calls to respect the API; most are on/off splits, one per team per season). An interrupted run resumes where it stopped. Later runs read the cache and refresh the current season at most every 12 hours.
+The first run downloads about 545 tables from stats.nba.com plus three salary files from GitHub (about 25 minutes, sleeping between calls to respect the API; most are on/off splits, one per team per season). An interrupted run resumes where it stopped. Later runs read the cache and refresh the current season at most every 12 hours.
 
 To run the DARKO benchmark, download season CSVs from [darko.app](https://www.darko.app) (season dropdown, then Download CSV) and save them as `data/external/darko_<season>.csv`, for example `darko_2025-26.csv`. Without them, the benchmark step is skipped. stats.nba.com blocks most cloud servers, so run it from a home connection.
 
@@ -106,6 +137,13 @@ To run the DARKO benchmark, download season CSVs from [darko.app](https://www.da
    - **Market curve:** isotonic regression (the best-fitting curve that only goes up) of salary on value added, fit on veteran and minimum contracts from completed seasons. Rookie-scale pay is set by draft slot, so it's left out. Held out one season at a time, it explains 38% of pay differences; the value score alone, ignoring minutes, explains 31%.
    - **Fair pay** is that curve with its bottom moved to the minimum salary, because the market pays even replacement-level veterans about 6% of the cap for past seasons. The top stays where the market pays its best players. **Surplus** = fair pay − actual salary.
 
+10. **Championship archetypes (phase 4):**
+   - **Playoff results:** `LeagueGameLog` with season type Playoffs, one call per completed season. A playoff game id holds the round (`0042400315` is round 3, the conference finals), so each team's furthest round and the champion come straight from the game list.
+   - **Rotation:** each team's 8 players with the most regular-season minutes for that team, from the on/off files (so a traded player counts only for the minutes he played with each team). Regular season, not playoffs, so every team, including this season's, is described the same way with nothing known only afterwards.
+   - **Team features:** best and second-best player's value score, average value of the 6th to 8th best, and minutes-weighted three-point rate, blocks per 100 and defense pillar, plus the minutes share of rim bigs and frontcourt hubs. Each is z-scored within the season across all 30 teams.
+   - **Archetypes:** K-Means (k = 3) on the conference finalists, named after looking at the centres.
+   - **Test:** logistic regression of reaching the conference finals, left out one season at a time. The penalty strength is chosen inside each training set by another leave-one-season-out loop (nested cross-validation), so the test season never helps choose anything. This season's chances come from whichever model did better on unseen seasons.
+
 Team net rating is never a player input: it's only the target for learning the weights, one season ahead, so team quality can't leak into a player's score. All settings live in [src/config.py](src/config.py).
 
 ## Data sources
@@ -124,13 +162,15 @@ Team net rating is never a player input: it's only the target for learning the w
 - **Traded players** count fully for their last team in the team model.
 - **Contract value is one season at a time.** A long deal that is bad today may have been fair when signed, and the model doesn't price future years, injury risk or what a player means to ticket sales.
 - **The max salary hides star value.** Fair pay is learned from real salaries, which stop at the max, so the best players can look fairly paid or even overpaid when the open market would pay them far more.
+- **Archetypes rest on 52 teams.** Three groups from 52 teams is a description with wide error bars, and the groups overlap. The defense feature includes on/off ratings, which partly measure the team itself.
+- **Regular-season rotations miss playoff changes:** a deadline trade, an injury or a shortened playoff rotation isn't seen. The model also ranks all 30 teams together rather than two per conference.
 - **Salary gaps:** 2013-14 Charlotte is missing from the salary source (it repeats New Orleans' payroll), so those players have no contract value. About 3% of graded player-seasons have no salary match.
 
 ## Roadmap
 
 1. **Phase 2, better score (done):** role clusters, tracking and hustle defense, on/off data, shrinkage of small samples, weights learned from team results, and a DARKO benchmark.
 2. **Phase 3, contract value (done):** salary as a share of the cap, rookie-scale and minimum tags, value added over replacement, a market curve and surplus per contract.
-3. **Phase 4, championship archetypes:** what the top-8 rotations of past contenders share, and which current teams match.
+3. **Phase 4, championship archetypes (done):** three types of conference finalist, a test of whether roster build predicts deep runs, and this season's contenders.
 4. **Phase 5, next season:** which players are likely to improve or decline, tested season by season.
 5. **Phase 6, playoff simulator** (optional).
 

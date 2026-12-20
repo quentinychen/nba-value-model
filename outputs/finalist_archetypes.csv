@@ -1,0 +1,53 @@
+SEASON,TEAM_ABBREVIATION,ROUND,CHAMPION,ARCHETYPE,STAR1_NAME,STAR2_NAME,NET_RATING,STAR1,STAR2,DEPTH,THREE_RATE,RIM_PROTECT,DEFENSE,BIG_SHARE
+2013-14,MIA,4,False,Two-star core,LeBron James,Dwyane Wade,5.1,3.149,2.284,-0.88,0.32,0.954,-0.026,0.086
+2013-14,SAS,4,True,Deep two-way,Manu Ginobili,Patty Mills,8.1,2.108,1.775,0.128,0.295,1.081,0.164,0.146
+2013-14,IND,3,False,Deep two-way,Paul George,David West,4.7,1.854,1.093,-0.561,0.206,1.224,0.559,0.305
+2013-14,OKC,3,False,Two-star core,Kevin Durant,Russell Westbrook,6.4,2.893,1.746,-0.422,0.285,1.17,0.12,0.261
+2014-15,CLE,4,False,One star and shooters,LeBron James,Kyrie Irving,4.8,2.893,1.497,-0.96,0.286,0.906,-0.289,0.222
+2014-15,GSW,4,True,Two-star core,Stephen Curry,Klay Thompson,9.9,3.713,1.618,-0.015,0.312,1.158,0.527,0.172
+2014-15,ATL,3,False,Deep two-way,Jeff Teague,Al Horford,5.9,2.894,1.716,-0.297,0.344,0.947,0.084,0.304
+2014-15,HOU,3,False,One star and shooters,James Harden,Dwight Howard,3.4,3.058,0.346,-0.562,0.41,0.933,0.024,0.171
+2015-16,CLE,4,True,One star and shooters,LeBron James,Kyrie Irving,6.3,3.428,1.226,-0.569,0.323,0.82,-0.115,0.377
+2015-16,GSW,4,False,Two-star core,Stephen Curry,Draymond Green,10.6,4.069,2.38,-0.432,0.339,1.071,0.591,0.266
+2015-16,OKC,3,False,Two-star core,Kevin Durant,Russell Westbrook,7.4,3.423,2.512,-1.323,0.24,1.324,0.287,0.23
+2015-16,TOR,3,False,One star and shooters,Kyle Lowry,DeMar DeRozan,4.4,2.228,1.087,-0.735,0.276,1.149,-0.026,0.204
+2016-17,CLE,4,False,One star and shooters,LeBron James,Kyrie Irving,3.1,3.506,1.548,-1.32,0.387,0.823,-0.301,0.269
+2016-17,GSW,4,True,Two-star core,Kevin Durant,Stephen Curry,11.4,3.036,2.729,-0.452,0.359,1.075,0.119,0.214
+2016-17,BOS,3,False,Deep two-way,Isaiah Thomas,Kelly Olynyk,2.6,2.23,0.834,-0.174,0.384,0.851,0.155,0.102
+2016-17,SAS,3,False,Deep two-way,Kawhi Leonard,Pau Gasol,7.4,2.556,1.175,-0.613,0.271,1.186,-0.129,0.376
+2017-18,CLE,4,False,One star and shooters,LeBron James,Dwyane Wade,1.0,3.392,0.883,-1.118,0.406,0.794,-0.237,0.197
+2017-18,GSW,4,True,Two-star core,Stephen Curry,Kevin Durant,5.9,2.693,2.515,-0.671,0.386,1.334,0.214,0.072
+2017-18,BOS,3,False,Deep two-way,Kyrie Irving,Al Horford,3.6,2.006,1.208,-0.393,0.349,0.917,0.119,0.244
+2017-18,HOU,3,False,Two-star core,Chris Paul,James Harden,8.4,3.375,3.269,-1.112,0.528,0.952,-0.032,0.124
+2018-19,GSW,4,False,Deep two-way,Kevin Durant,Stephen Curry,6.5,2.21,2.15,-0.35,0.4,1.075,0.099,0.098
+2018-19,TOR,4,True,Deep two-way,Kawhi Leonard,Pascal Siakam,5.8,2.028,1.575,-0.407,0.419,1.003,0.21,0.432
+2018-19,MIL,3,False,Two-star core,Giannis Antetokounmpo,Eric Bledsoe,8.6,3.258,1.825,-0.582,0.424,1.203,0.161,0.157
+2018-19,POR,3,False,Deep two-way,Damian Lillard,Jusuf Nurkić,4.2,2.264,1.484,-0.608,0.327,1.094,0.12,0.235
+2019-20,LAL,4,True,Two-star core,LeBron James,Anthony Davis,5.6,2.655,2.052,-1.195,0.371,1.262,0.108,0.263
+2019-20,MIA,4,False,Deep two-way,Jimmy Butler III,Bam Adebayo,2.7,2.404,1.483,-0.244,0.409,0.808,0.011,0.168
+2019-20,BOS,3,False,Deep two-way,Kemba Walker,Jayson Tatum,6.3,1.298,1.192,-0.213,0.397,1.023,0.199,0.425
+2019-20,DEN,3,False,One star and shooters,Nikola Jokić,Jamal Murray,2.2,2.526,1.079,-0.709,0.354,0.863,0.02,0.17
+2020-21,MIL,4,True,Two-star core,Giannis Antetokounmpo,Jrue Holiday,5.8,2.991,2.13,-0.908,0.425,0.944,0.217,0.238
+2020-21,PHX,4,False,One star and shooters,Chris Paul,Cameron Payne,5.9,2.568,1.207,-0.666,0.396,0.83,-0.193,0.151
+2020-21,ATL,3,False,One star and shooters,Trae Young,John Collins,2.2,1.695,0.87,-0.992,0.424,0.982,-0.237,0.287
+2020-21,LAC,3,False,One star and shooters,Kawhi Leonard,Paul George,6.1,2.532,1.839,-0.623,0.404,0.734,0.002,0.128
+2021-22,BOS,4,False,Deep two-way,Robert Williams III,Jayson Tatum,7.4,1.723,1.348,-0.474,0.402,1.257,0.067,0.117
+2021-22,GSW,4,True,Deep two-way,Stephen Curry,Draymond Green,5.5,1.991,1.211,-0.42,0.405,0.903,0.112,0.222
+2021-22,DAL,3,False,One star and shooters,Luka Dončić,Dwight Powell,3.5,1.901,0.902,-1.247,0.467,0.702,-0.274,0.121
+2021-22,MIA,3,False,One star and shooters,Jimmy Butler III,Bam Adebayo,4.5,2.409,1.638,-0.901,0.481,0.503,-0.138,0.12
+2022-23,DEN,4,True,One star and shooters,Nikola Jokić,Jamal Murray,3.3,3.908,1.228,-0.97,0.356,0.85,-0.026,0.287
+2022-23,MIA,4,False,One star and shooters,Jimmy Butler III,Bam Adebayo,-0.5,2.579,1.086,-0.844,0.416,0.549,-0.108,0.162
+2022-23,BOS,3,False,Deep two-way,Jayson Tatum,Malcolm Brogdon,6.7,1.493,1.05,-0.406,0.532,0.899,-0.002,0.147
+2022-23,LAL,3,False,One star and shooters,Anthony Davis,LeBron James,0.7,2.062,1.943,-1.076,0.386,0.894,-0.085,0.141
+2023-24,BOS,4,True,Deep two-way,Kristaps Porziņģis,Jayson Tatum,11.7,1.523,1.46,0.152,0.521,1.236,0.031,0.243
+2023-24,DAL,4,False,One star and shooters,Luka Dončić,Kyrie Irving,2.1,2.75,1.833,-1.175,0.433,0.818,-0.139,0.095
+2023-24,MIN,3,False,Deep two-way,Anthony Edwards,Mike Conley,6.3,1.376,1.044,-0.457,0.356,1.311,0.245,0.266
+2023-24,IND,3,False,One star and shooters,Tyrese Haliburton,Pascal Siakam,2.9,2.386,1.004,-0.587,0.423,1.14,-0.193,0.243
+2024-25,IND,4,False,One star and shooters,Tyrese Haliburton,T.J. McConnell,2.1,2.495,1.787,-0.796,0.403,1.019,-0.224,0.166
+2024-25,OKC,4,True,Two-star core,Shai Gilgeous-Alexander,Jalen Williams,12.7,3.423,1.814,-0.533,0.422,0.949,0.257,0.107
+2024-25,MIN,3,False,Deep two-way,Anthony Edwards,Rudy Gobert,5.0,1.167,1.091,-0.504,0.443,1.062,-0.024,0.26
+2024-25,NYK,3,False,One star and shooters,Jalen Brunson,Karl-Anthony Towns,4.0,1.715,0.897,-0.374,0.374,0.771,-0.175,0.213
+2025-26,NYK,4,True,One star and shooters,Jalen Brunson,Mitchell Robinson,6.4,1.346,0.819,-0.63,0.396,0.817,-0.276,0.226
+2025-26,SAS,4,False,One star and shooters,Victor Wembanyama,De'Aaron Fox,8.4,2.703,1.543,-0.869,0.452,1.027,-0.126,0.117
+2025-26,CLE,3,False,Deep two-way,Donovan Mitchell,Evan Mobley,4.1,2.054,1.553,-0.677,0.42,1.032,0.195,0.283
+2025-26,OKC,3,False,Two-star core,Shai Gilgeous-Alexander,Chet Holmgren,11.1,3.666,1.669,-1.021,0.486,1.137,0.359,0.144

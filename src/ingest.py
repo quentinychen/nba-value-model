@@ -12,13 +12,17 @@ Phase 3 adds:
   - draft:    every draft pick ever (one call), to tag rookie-scale contracts
   - salaries: three CSV files from GitHub (not stats.nba.com), see config.py
 
+Phase 4 adds:
+  - playoffs: every playoff game's team box score, one call per completed
+              season, to see which round each team reached
+
 Run:  python -m src.ingest
 """
 import time
 import urllib.request
 
 import pandas as pd
-from nba_api.stats.endpoints import (drafthistory, leaguedashplayerstats,
+from nba_api.stats.endpoints import (drafthistory, leaguedashplayerstats, leaguegamelog,
                                      leaguedashptdefend, leaguedashteamstats,
                                      leaguehustlestatsplayer, teamplayeronoffsummary)
 from nba_api.stats.static import teams as static_teams
@@ -117,6 +121,16 @@ def fetch_onoff(season: str, team_id: int) -> pd.DataFrame:
     return call_with_retry(call, f"{season} onoff team {team_id}")
 
 
+def fetch_playoff_games(season: str) -> pd.DataFrame:
+    """One row per team per playoff game (two rows per game)."""
+    return call_with_retry(lambda: leaguegamelog.LeagueGameLog(
+        season=season,
+        season_type_all_star="Playoffs",
+        player_or_team_abbreviation="T",
+        timeout=config.TIMEOUT,
+    ).league_game_log.get_data_frame(), f"{season} playoff games")
+
+
 def fetch_draft() -> pd.DataFrame:
     return call_with_retry(lambda: drafthistory.DraftHistory(
         league_id="00",
@@ -183,6 +197,13 @@ def download_all() -> None:
         if needs_download(path, season):
             print(f"Downloading {season} team ...")
             save(fetch_team(season), path, f"{season} team")
+
+        # Phase 4: playoff games. The current season has none yet, and a
+        # finished season's playoffs never change, so each is pulled once.
+        path = config.RAW_DIR / f"playoffs_{season}.parquet"
+        if season != config.CURRENT_SEASON and not path.exists():
+            print(f"Downloading {season} playoff games ...")
+            save(fetch_playoff_games(season), path, f"{season} playoff games")
 
         # One file per team, so an interrupted run picks up where it stopped.
         todo = [t for t in team_ids
@@ -292,6 +313,37 @@ def combine_teams() -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
+def combine_playoffs() -> pd.DataFrame:
+    """One row per playoff team-season: the furthest round reached and
+    whether it won the title.
+
+    A playoff GAME_ID looks like 0042400315: '004' = playoffs, '24' = the
+    2024-25 season, then '00', then the round (3 = conference finals), the
+    series and the game number. Play-in games start with '005', so they
+    are left out.
+    """
+    frames = []
+    for season in config.SEASONS:
+        path = config.RAW_DIR / f"playoffs_{season}.parquet"
+        if not path.exists():
+            continue
+        g = pd.read_parquet(path)
+        g = g[g["GAME_ID"].astype(str).str.startswith("004")].copy()
+        g["ROUND"] = g["GAME_ID"].astype(str).str[7].astype(int)
+        teams = g.groupby("TEAM_ID").agg(TEAM_ABBREVIATION=("TEAM_ABBREVIATION", "first"),
+                                         ROUND=("ROUND", "max")).reset_index()
+        finals = g[g["ROUND"] == 4]
+        finals_wins = finals[finals["WL"] == "W"].groupby("TEAM_ID").size()
+        teams["CHAMPION"] = teams["TEAM_ID"].map(finals_wins).fillna(0).eq(4)
+        n_round = teams.groupby("ROUND").size().reindex([1, 2, 3, 4], fill_value=0).tolist()
+        if n_round != [8, 4, 2, 2] or teams["CHAMPION"].sum() != 1:
+            raise RuntimeError(f"{season} playoffs look wrong: teams by last round {n_round}, "
+                               f"{teams['CHAMPION'].sum()} champions - stopping.")
+        teams.insert(0, "SEASON", season)
+        frames.append(teams)
+    return pd.concat(frames, ignore_index=True)
+
+
 def main() -> pd.DataFrame:
     download_all()
     data = combine()
@@ -301,6 +353,8 @@ def main() -> pd.DataFrame:
     defense.to_parquet(config.PROCESSED_DIR / "player_defense_raw.parquet", index=False)
     team = combine_teams()
     team.to_parquet(config.PROCESSED_DIR / "team_seasons.parquet", index=False)
+    playoffs = combine_playoffs()
+    playoffs.to_parquet(config.PROCESSED_DIR / "playoff_results.parquet", index=False)
 
     print("\nRows per season (players / with tracking defense / teams):")
     summary = pd.DataFrame({
@@ -310,6 +364,7 @@ def main() -> pd.DataFrame:
         if "CONTESTED_SHOTS" in defense else 0,
         "onoff": defense.dropna(subset=["ONOFF_DEF"]).groupby("SEASON").size(),
         "teams": team.groupby("SEASON").size(),
+        "playoff teams": playoffs.groupby("SEASON").size(),
     }).fillna(0).astype(int)
     print(summary.to_string())
     return data

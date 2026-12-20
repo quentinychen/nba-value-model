@@ -156,6 +156,74 @@ def contract_charts() -> None:
     plot_contract_types(df)
 
 
+ARCHETYPE_COLORS = ["#257de0", "#f47230", "#00b894"]  # fixed order: blue, orange, aqua
+FEATURE_LABELS = {
+    "STAR1": "Best player", "STAR2": "Second-best player", "DEPTH": "Depth (6th-8th best)",
+    "THREE_RATE": "Three-point rate", "RIM_PROTECT": "Rim protection (blocks)",
+    "DEFENSE": "Defense (pillar D)", "BIG_SHARE": "Minutes to big men",
+}
+
+
+def archetype_charts() -> None:
+    path = config.PROCESSED_DIR / "archetypes.json"
+    if not path.exists():
+        return
+    with open(path) as f:
+        arch = json.load(f)
+    names = list(arch["centroids"])
+    colors = dict(zip(names, ARCHETYPE_COLORS))
+
+    # 1. What each archetype looks like: centre of each feature, in z within season.
+    feats = config.ARCHETYPE_FEATURES[::-1]  # best player at the top
+    y = np.arange(len(feats))
+    fig, ax = plt.subplots(figsize=(9, 5.2))
+    ax.axvline(0, color="#999999", lw=0.8, ls=":")
+    for i, n in enumerate(names):
+        c = arch["counts"][n]
+        x = [arch["centroids"][n][k] for k in feats]
+        ax.scatter(x, y + (i - 1) * 0.22, s=70, color=colors[n], edgecolors="white", linewidths=1.5,
+                   zorder=3, label=f"{n}: {c['finalists']} finalists, {c['champions']} titles")
+    ax.set_yticks(y, [FEATURE_LABELS[k] for k in feats], fontsize=9)
+    ax.set_xlabel("Compared with the average team that season (standard deviations)")
+    ax.text(0.02, len(feats) - 0.55, "average team", fontsize=7.5, color="#666666")
+    ax.set_title(f"Three ways conference finalists were built, {arch['seasons']} seasons "
+                 f"({arch['finalists']} teams)", fontsize=10)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=1, fontsize=8, frameon=False)
+    ax.grid(axis="y", color="#eeeeee", lw=0.8)
+    for side in ["top", "right", "left"]:
+        ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    out = config.OUTPUT_DIR / "archetype_profiles.png"
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    print(f"Saved {out}")
+
+    # 2. This season: chance of reaching the conference finals, coloured by nearest archetype.
+    cur_path = config.OUTPUT_DIR / f"contenders_{config.CURRENT_SEASON}.csv"
+    if not cur_path.exists():
+        return
+    cur = pd.read_csv(cur_path).head(12)[::-1]
+    fig, ax = plt.subplots(figsize=(9, 5.5))
+    ax.barh(cur["TEAM_ABBREVIATION"], cur["P_CONF_FINALS"] * 100, height=0.65,
+            color=[colors.get(a, "#bbbbbb") for a in cur["NEAREST_ARCHETYPE"]])
+    for yy, (_, r) in enumerate(cur.iterrows()):
+        ax.text(r["P_CONF_FINALS"] * 100 + 1, yy, f"{r['P_CONF_FINALS'] * 100:.0f}%  "
+                f"({r['STAR1_NAME']}, {r['STAR2_NAME']})", va="center", fontsize=7.5, color="#191919")
+    handles = [plt.Rectangle((0, 0), 1, 1, color=colors[n]) for n in names]
+    ax.legend(handles, [f"Closest to: {n}" for n in names], loc="lower right", fontsize=8, frameon=False)
+    ax.set_xlim(0, 100)
+    ax.set_xlabel("Chance of reaching the conference finals (%)")
+    ax.set_title(f"Who looks like a contender, {config.CURRENT_SEASON} so far "
+                 f"(model: {arch['current_model']})", fontsize=10)
+    for side in ["top", "right"]:
+        ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    out = config.OUTPUT_DIR / f"contenders_{config.CURRENT_SEASON}.png"
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    print(f"Saved {out}")
+
+
 def main() -> None:
     values = pd.read_parquet(config.PROCESSED_DIR / "player_values.parquet")
     for season in config.CHART_SEASONS:
@@ -166,6 +234,7 @@ def main() -> None:
         plot_season(sdf, season)
     plot_weights()
     contract_charts()
+    archetype_charts()
 
 
 if __name__ == "__main__":

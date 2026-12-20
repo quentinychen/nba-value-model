@@ -1,0 +1,87 @@
+{
+  "finalists": 52,
+  "seasons": 13,
+  "k": 3,
+  "stability": 0.909,
+  "centroids": {
+    "One star and shooters": {
+      "STAR1": 1.053,
+      "STAR2": 0.273,
+      "DEPTH": -0.233,
+      "THREE_RATE": 0.492,
+      "RIM_PROTECT": -0.501,
+      "DEFENSE": -0.382,
+      "BIG_SHARE": -0.438
+    },
+    "Deep two-way": {
+      "STAR1": 0.17,
+      "STAR2": 0.451,
+      "DEPTH": 1.351,
+      "THREE_RATE": 0.489,
+      "RIM_PROTECT": 0.597,
+      "DEFENSE": 1.064,
+      "BIG_SHARE": -0.033
+    },
+    "Two-star core": {
+      "STAR1": 1.934,
+      "STAR2": 2.025,
+      "DEPTH": 0.084,
+      "THREE_RATE": 0.821,
+      "RIM_PROTECT": 0.904,
+      "DEFENSE": 1.468,
+      "BIG_SHARE": -0.75
+    }
+  },
+  "counts": {
+    "One star and shooters": {
+      "finalists": 21,
+      "made Finals": 11,
+      "champions": 3
+    },
+    "Deep two-way": {
+      "finalists": 18,
+      "made Finals": 7,
+      "champions": 4
+    },
+    "Two-star core": {
+      "finalists": 13,
+      "made Finals": 8,
+      "champions": 6
+    }
+  },
+  "test": {
+    "base rate (no model)": {
+      "log_loss": 0.3927,
+      "auc": 0.5,
+      "top4_hits": 0.53
+    },
+    "net rating only": {
+      "log_loss": 0.2639,
+      "auc": 0.889,
+      "top4_hits": 2.15
+    },
+    "roster build only": {
+      "log_loss": 0.2987,
+      "auc": 0.832,
+      "top4_hits": 1.69
+    },
+    "net rating + roster build": {
+      "log_loss": 0.2561,
+      "auc": 0.894,
+      "top4_hits": 2.0
+    }
+  },
+  "current_model": "net rating + roster build",
+  "current_model_alpha": 1,
+  "coefficients": {
+    "NET_RATING_Z": 1.725,
+    "STAR1_Z": 0.537,
+    "STAR2_Z": 0.045,
+    "DEPTH_Z": 0.191,
+    "THREE_RATE_Z": 0.064,
+    "RIM_PROTECT_Z": -0.027,
+    "DEFENSE_Z": 0.11,
+    "BIG_SHARE_Z": -0.461
+  },
+  "finalist_median_distance": 2.063
+}
