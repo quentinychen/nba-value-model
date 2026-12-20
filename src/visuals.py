@@ -224,6 +224,104 @@ def archetype_charts() -> None:
     print(f"Saved {out}")
 
 
+MODEL_COLORS = {"No change": "#cccccc", "Regression to the mean": "#9ec5f4",
+                "Age curve": "#5b9fe8", "Full model": "#257de0"}
+UP, DOWN = "#257de0", "#f47230"  # improve = blue, decline = orange
+
+
+def _clean(ax, sides=("top", "right")):
+    for side in sides:
+        ax.spines[side].set_visible(False)
+
+
+def trajectory_charts() -> None:
+    path = config.PROCESSED_DIR / "trajectory.json"
+    if not path.exists():
+        return
+    with open(path) as f:
+        tr = json.load(f)
+
+    # 1. The age curve: average change in value from one season to the next.
+    ages = sorted(tr["by_age"], key=int)
+    mean = [tr["by_age"][a]["mean"] for a in ages]
+    fig, ax = plt.subplots(figsize=(9, 4.8))
+    ax.bar([int(a) for a in ages], mean, width=0.75, color=[UP if m >= 0 else DOWN for m in mean])
+    ax.axhline(0, color="#999999", lw=0.8)
+    ax.set_xticks([int(a) for a in ages], [f"{a}+" if a == ages[-1] else f"{a} or under" if a == ages[0]
+                                           else a for a in ages], fontsize=8)
+    ax.set_xlabel("Age during the season")
+    ax.set_ylabel("Average change in value score next season")
+    ax.set_title(f"Players improve until about 25, then slowly decline "
+                 f"({tr['pairs']:,} player pairs, {tr['target_seasons']} seasons)", fontsize=10)
+    _clean(ax)
+    fig.tight_layout()
+    out = config.OUTPUT_DIR / "age_curve.png"
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    print(f"Saved {out}")
+
+    # 2. How well each model picks out risers and fallers in unseen seasons.
+    names = list(tr["test"])
+    metrics = [("auc_improve", "Spotting risers (AUC)"), ("auc_decline", "Spotting fallers (AUC)")]
+    x = np.arange(len(metrics))
+    width = 0.8 / len(names)
+    fig, ax = plt.subplots(figsize=(8, 4.6))
+    for i, n in enumerate(names):
+        vals = [tr["test"][n][m] for m, _ in metrics]
+        bars = ax.bar(x + (i - (len(names) - 1) / 2) * width, vals, width * 0.92,
+                      color=MODEL_COLORS.get(n, "#888888"), label=n)
+        for b, v in zip(bars, vals):
+            ax.text(b.get_x() + b.get_width() / 2, v + 0.005, f"{v:.2f}", ha="center", fontsize=7.5)
+    ax.set_xticks(x, [label for _, label in metrics])
+    ax.set_ylim(0.45, 0.8)
+    ax.axhline(0.5, color="#999999", lw=0.8, ls=":")
+    ax.text(x[0] - 0.42, 0.493, "coin flip", fontsize=7.5, color="#666666", va="top")
+    ax.set_title(f"Who will change by {tr['threshold']}+ next season? Unseen seasons, "
+                 "one left out at a time", fontsize=10)
+    ax.legend(frameon=False, fontsize=8, loc="upper left", ncol=2)
+    _clean(ax)
+    fig.tight_layout()
+    out = config.OUTPUT_DIR / "trajectory_models.png"
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    print(f"Saved {out}")
+
+    # 3. Next season: biggest projected rises and falls among established
+    #    players (value at or above average now). Lower down the list, most
+    #    "rises" are just a weak season bouncing back toward average.
+    nxt = config.season_label(config.CURRENT_SEASON_START + 1)
+    proj_path = config.OUTPUT_DIR / f"projections_{nxt}.csv"
+    if not proj_path.exists():
+        return
+    proj = pd.read_csv(proj_path)
+    est = proj[proj["VALUE"] >= 0]
+    show = pd.concat([est.nlargest(10, "PRED_CHANGE"), est.nsmallest(10, "PRED_CHANGE")[::-1]])
+    show = show[::-1]
+    fig, ax = plt.subplots(figsize=(9, 7))
+    colors = [UP if c > 0 else DOWN for c in show["PRED_CHANGE"]]
+    ax.barh(range(len(show)), show["PRED_CHANGE"], color=colors, height=0.7)
+    ax.set_yticks(range(len(show)), [f"{r.PLAYER_NAME} ({r.TEAM_ABBREVIATION}, {r.AGE:.0f})"
+                                     for r in show.itertuples()], fontsize=8)
+    for i, r in enumerate(show.itertuples()):
+        chance = r.CHANCE_IMPROVE if r.PRED_CHANGE > 0 else r.CHANCE_DECLINE
+        word = "up" if r.PRED_CHANGE > 0 else "down"
+        ax.text(r.PRED_CHANGE + (0.01 if r.PRED_CHANGE > 0 else -0.01), i,
+                f"{chance:.0%} chance of {tr['threshold']}+ {word}", va="center",
+                ha="left" if r.PRED_CHANGE > 0 else "right", fontsize=7, color="#555555")
+    lim = show["PRED_CHANGE"].abs().max() * 1.9
+    ax.set_xlim(-lim, lim)
+    ax.axvline(0, color="#999999", lw=0.8)
+    ax.set_xlabel("Projected change in value score")
+    ax.set_title(f"Projected risers and fallers for {nxt}, from {config.CURRENT_SEASON} so far\n"
+                 "(established players: value score at or above average)", fontsize=10)
+    _clean(ax, ("top", "right", "left"))
+    fig.tight_layout()
+    out = config.OUTPUT_DIR / f"projections_{nxt}.png"
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    print(f"Saved {out}")
+
+
 def main() -> None:
     values = pd.read_parquet(config.PROCESSED_DIR / "player_values.parquet")
     for season in config.CHART_SEASONS:
@@ -235,6 +333,7 @@ def main() -> None:
     plot_weights()
     contract_charts()
     archetype_charts()
+    trajectory_charts()
 
 
 if __name__ == "__main__":

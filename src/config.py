@@ -182,3 +182,26 @@ ARCHETYPE_PROTOTYPES = {
 # Logistic regression penalty strengths tried (bigger = coefficients pulled
 # harder toward 0). Picked inside each training fold, never on the test season.
 LOGIT_ALPHA_GRID = [0.3, 1, 3, 10, 30, 100]
+
+# ---- Improve or decline (phase 5) -----------------------------------------
+# The question: from what we know at the end of a season, how will a player's
+# value score change by the end of the next one? Training pairs are players
+# who were regulars (above the minutes floor) in both seasons.
+# "Improved" / "declined" = value moved by at least this much (in the same
+# z-score units as the value score; about 1 player in 5 each way).
+CHANGE_THRESHOLD = 0.5
+# Inputs the full model sees, all known at the end of season t.
+TRAJECTORY_FEATURES = [
+    "AGE", "YEARS_SINCE_DRAFT", "DRAFT_PICK",       # where he is in his career
+    "VALUE", "VALUE_PREV", "VALUE_TREND", "RAW_GAP",  # how good, and how sure we are
+    "MPG", "GP_SHARE",                               # role size and health
+    "pillar_a", "pillar_b", "pillar_c", "pillar_d",  # what kind of value
+    "USG_PCT", "TS_PCT", "AST_PCT", "REB_PCT", "FG3A_RATE",
+    "ROLE",
+]
+UNDRAFTED_PICK = 61  # one past the last pick, so "undrafted" sorts after every pick
+# Gradient boosting settings, fixed before testing (not tuned on test seasons).
+GBM_PARAMS = {"max_iter": 300, "learning_rate": 0.04, "max_depth": 3,
+              "min_samples_leaf": 40, "l2_regularization": 1.0}
+# Ages for the age-curve spline in the simpler model.
+AGE_KNOTS = 5

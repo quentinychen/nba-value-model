@@ -1,6 +1,6 @@
 # NBA player value model
 
-A Python model that grades every NBA player from 2013-14 to the current 2026-27 season on one value score built from box-score, tracking and on/off stats, with weights learned from team results, then flags players who are better or worse than their scoring suggests, which contracts give teams the most for their money, and how championship contenders are built. Data comes from stats.nba.com through [nba_api](https://github.com/swar/nba_api); the pipeline rebuilds from a local cache with one command.
+A Python model that grades every NBA player from 2013-14 to the current 2026-27 season on one value score built from box-score, tracking and on/off stats, with weights learned from team results, then flags players who are better or worse than their scoring suggests, which contracts give teams the most for their money, how championship contenders are built, and which players are likely to improve or decline next season. Data comes from stats.nba.com through [nba_api](https://github.com/swar/nba_api); the pipeline rebuilds from a local cache with one command.
 
 ![Value vs points per game, 2025-26](outputs/value_vs_ppg_2025-26.png)
 
@@ -73,6 +73,36 @@ Roster build alone does far better than chance, but net rating does better still
 
 **This season so far:** San Antonio (72%), Boston (66%) and the Lakers (57%) have the best chance of reaching the conference finals, then Houston (40%). San Antonio and the Lakers are closest to the two-star core. These numbers move as the season goes on, and a star who has missed games (Anthony Edwards so far) drops out of his team's rotation. The full table is in [outputs/contenders_2026-27.csv](outputs/contenders_2026-27.csv) and every finalist's archetype is in [outputs/finalist_archetypes.csv](outputs/finalist_archetypes.csv).
 
+## Improve or decline next season (phase 5)
+
+![Projected risers and fallers for 2027-28](outputs/projections_2027-28.png)
+
+For every player who was a regular two seasons in a row, the model asks how much his value score changed from one season to the next, using only what was known at the end of the first season: age, years since the draft, draft pick, value score, last season's trend, minutes, games played, the four pillars, a few raw rates and role. "Improved" means up by 0.5 or more (about 1 regular in 5), "declined" means down by 0.5 or more (another 1 in 5).
+
+![Average change in value by age](outputs/age_curve.png)
+
+- **Age is the clearest pattern.** Players aged 19 to 21 gain about 0.3 a season on average. Gains fade to near zero by 24 or 25, small declines start at 26, and players past 30 lose about 0.15 a season. At 37 and older the average drop is 0.4.
+- **Good seasons drift back toward average.** A player's value score this season is the single most useful input, because the best seasons tend to be followed by slightly worse ones and the worst by slightly better ones (regression to the mean). The model's next most useful inputs are last season's trend and age.
+
+**Does it beat simple rules?** Each model was trained on every season but one and tested on the season it never saw, for each of the 12 target seasons from 2014-15 to 2025-26:
+
+| Predicting next season's change in value, unseen seasons | Error (RMSE) | Change explained (R²) | Spotting risers (AUC) | Spotting fallers (AUC) | Of its 25 top risers each season, share that rose 0.5+ | Of its 25 top fallers, share that fell 0.5+ |
+|---|---|---|---|---|---|---|
+| No change | 0.624 | 0 | 0.50 | 0.50 | 22% (chance) | 22% (chance) |
+| Regression to the mean | 0.596 | 0.09 | 0.66 | 0.65 | 41% | 28% |
+| Age curve + regression to the mean | 0.572 | 0.16 | 0.70 | 0.69 | 40% | 41% |
+| **Full model** (gradient boosting) | **0.559** | **0.20** | **0.73** | **0.70** | **45%** | **43%** |
+
+![Model comparison](outputs/trajectory_models.png)
+
+The full model beats every simple rule on every measure, but most of what it knows is already in the age curve and regression to the mean: it explains 20% of the change, against 16% for those two rules alone. **About 80% of next season's change can't be predicted from this season's numbers**: injuries, trades, new roles and plain luck. Its predictions are well calibrated, though: the fifth of players it rates most likely to rise gained 0.40 on average (it predicted 0.42), and the fifth it rates most likely to fall lost 0.39 (it predicted 0.41).
+
+**Live check on this season.** Projections for 2026-27 made only from 2025-26 data, compared with 2026-27 so far: the rank correlation is 0.21 over 283 players, and 19 of the 25 projected fallers are down so far (11 of the 25 risers are up). This season's scores are still half blended with last season's, which pulls every change toward zero, so this is an early read.
+
+**Next season (2027-28), from 2026-27 so far.** Among players at or above average now, the most likely risers are this year's and last year's young lottery picks: Darius Acuff Jr., Derik Queen, Anthony Black, Darryn Peterson, Mikel Brown Jr., VJ Edgecombe and Cooper Flagg (Flagg already rates 2.2 and is still projected to rise). The most likely fallers are older players coming off strong seasons: Stephen Curry (38, a 76% chance of dropping 0.5 or more), Brook Lopez, Jrue Holiday, Paul George, Alex Caruso and Derrick White, plus Cam Spencer, whose 2025-26 breakout the model expects to partly fade. These projections use a third of a season and will firm up as 2026-27 goes on.
+
+Below-average players are projected to rise most of all (Tyus Jones, Sion James, Herbert Jones). That's mostly regression to the mean: a weak season is partly bad luck, and a player who keeps a rotation spot usually bounces back. The model can't see who loses his spot, though (see Limits). Every regular's projection, with a chance of improving and of declining by 0.5+, is in [outputs/projections_2027-28.csv](outputs/projections_2027-28.csv); the 2026-27 projections from last season are in [outputs/projections_2026-27.csv](outputs/projections_2026-27.csv), and every back-tested prediction is in [outputs/trajectory_backtest.csv](outputs/trajectory_backtest.csv).
+
 ## How well it works
 
 **Against winning.** The pillar weights are learned by predicting each team's *next-season* net rating from its players' previous-season pillars, testing on one held-out season at a time:
@@ -144,6 +174,14 @@ To run the DARKO benchmark, download season CSVs from [darko.app](https://www.da
    - **Archetypes:** K-Means (k = 3) on the conference finalists, named after looking at the centres.
    - **Test:** logistic regression of reaching the conference finals, left out one season at a time. The penalty strength is chosen inside each training set by another leave-one-season-out loop (nested cross-validation), so the test season never helps choose anything. This season's chances come from whichever model did better on unseen seasons.
 
+11. **Improve or decline (phase 5):**
+   - **Pairs:** every player who was above the minutes floor in season t and in season t+1 (3,475 pairs). The target is the change in value score. Value scores for every season use the same ruler as the leaderboards.
+   - **Inputs, all known at the end of season t:** age, years since the draft and draft pick (from `DraftHistory`; undrafted players count from their first season in the data), value score, last season's value and the trend between them, **raw gap** (the value score from unshrunk pillars minus the shrunk one: how hard shrinkage pulled), minutes per game, share of games played, the four pillars, usage %, true shooting %, assist %, rebound %, three-point rate and role.
+   - **Models:** no change; regression to the mean (change = a + b × value); age curve (a spline in age, value and last season's trend, ridge regression); and the full model, `HistGradientBoostingRegressor` with settings fixed in [src/config.py](src/config.py) before testing.
+   - **Test:** leave one target season out, as in phases 2 and 4. Inputs ranked by permutation importance (how much worse the full model gets on unseen seasons when one input is shuffled).
+   - **Chances:** a player's chance of improving by 0.5+ = the share of the model's own out-of-sample misses that, added to his prediction, land at +0.5 or more. This uses the real spread of misses instead of assuming a bell curve.
+   - **Projections:** the model with the lowest unseen-season error (the full model) is trained on every pair before the projected season. 2026-27 is projected from 2025-26 (a check), and 2027-28 from 2026-27 so far.
+
 Team net rating is never a player input: it's only the target for learning the weights, one season ahead, so team quality can't leak into a player's score. All settings live in [src/config.py](src/config.py).
 
 ## Data sources
@@ -164,6 +202,9 @@ Team net rating is never a player input: it's only the target for learning the w
 - **The max salary hides star value.** Fair pay is learned from real salaries, which stop at the max, so the best players can look fairly paid or even overpaid when the open market would pay them far more.
 - **Archetypes rest on 52 teams.** Three groups from 52 teams is a description with wide error bars, and the groups overlap. The defense feature includes on/off ratings, which partly measure the team itself.
 - **Regular-season rotations miss playoff changes:** a deadline trade, an injury or a shortened playoff rotation isn't seen. The model also ranks all 30 teams together rather than two per conference.
+- **Projections only cover players who stay regulars.** About 20% of regulars aren't regulars the next season (injury, a smaller role or out of the league), and the model never sees them. That can make weak players look more likely to bounce back than they are, because some who got worse dropped out. (Counting players with as few as 100 minutes the next season barely changed the results, so most of the bounce-back is real regression to the mean.)
+- **Most of next season's change is unpredictable.** The full model explains 20% of it. It can't see injuries, trades, coaching changes or a new role.
+- **This season's projections lean on a partial season,** and this season's value scores are blended with last season's, so trends are muted until more games are played.
 - **Salary gaps:** 2013-14 Charlotte is missing from the salary source (it repeats New Orleans' payroll), so those players have no contract value. About 3% of graded player-seasons have no salary match.
 
 ## Roadmap
@@ -171,7 +212,7 @@ Team net rating is never a player input: it's only the target for learning the w
 1. **Phase 2, better score (done):** role clusters, tracking and hustle defense, on/off data, shrinkage of small samples, weights learned from team results, and a DARKO benchmark.
 2. **Phase 3, contract value (done):** salary as a share of the cap, rookie-scale and minimum tags, value added over replacement, a market curve and surplus per contract.
 3. **Phase 4, championship archetypes (done):** three types of conference finalist, a test of whether roster build predicts deep runs, and this season's contenders.
-4. **Phase 5, next season:** which players are likely to improve or decline, tested season by season.
+4. **Phase 5, improve or decline (done):** an age curve, four models tested on unseen seasons, a live check on this season and projections for next season.
 5. **Phase 6, playoff simulator** (optional).
 
 ## License

@@ -1,0 +1,152 @@
+{
+  "pairs": 3475,
+  "target_seasons": 12,
+  "threshold": 0.5,
+  "change_sd": 0.6244,
+  "share_improved": 0.2,
+  "share_declined": 0.1997,
+  "test": {
+    "No change": {
+      "rmse": 0.6243,
+      "r2_change": -0.0,
+      "rmse_next_value": 0.6243,
+      "auc_improve": 0.5,
+      "auc_decline": 0.5,
+      "top25_improve_hit": 0.2233,
+      "top25_decline_hit": 0.2167
+    },
+    "Regression to the mean": {
+      "rmse": 0.5961,
+      "r2_change": 0.0884,
+      "rmse_next_value": 0.5961,
+      "auc_improve": 0.659,
+      "auc_decline": 0.6505,
+      "top25_improve_hit": 0.4133,
+      "top25_decline_hit": 0.2767
+    },
+    "Age curve": {
+      "rmse": 0.5715,
+      "r2_change": 0.162,
+      "rmse_next_value": 0.5715,
+      "auc_improve": 0.7032,
+      "auc_decline": 0.6862,
+      "top25_improve_hit": 0.3967,
+      "top25_decline_hit": 0.4133
+    },
+    "Full model": {
+      "rmse": 0.5593,
+      "r2_change": 0.1976,
+      "rmse_next_value": 0.5593,
+      "auc_improve": 0.7306,
+      "auc_decline": 0.7042,
+      "top25_improve_hit": 0.4533,
+      "top25_decline_hit": 0.43
+    }
+  },
+  "best": "Full model",
+  "importance": {
+    "VALUE": 0.0594,
+    "VALUE_TREND": 0.0206,
+    "AGE": 0.02,
+    "AST_PCT": 0.0123,
+    "FG3A_RATE": 0.0094,
+    "MPG": 0.0052,
+    "pillar_a": 0.0049,
+    "TS_PCT": 0.0038,
+    "pillar_b": 0.0036,
+    "pillar_d": 0.0027,
+    "pillar_c": 0.0025,
+    "DRAFT_PICK": 0.0022,
+    "USG_PCT": 0.0019,
+    "RAW_GAP": 0.0015,
+    "GP_SHARE": 0.0007,
+    "REB_PCT": 0.0003,
+    "YEARS_SINCE_DRAFT": 0.0003,
+    "ROLE": -0.0002,
+    "VALUE_PREV": -0.0005
+  },
+  "by_age": {
+    "19": {
+      "mean": 0.402,
+      "n": 26
+    },
+    "20": {
+      "mean": 0.327,
+      "n": 126
+    },
+    "21": {
+      "mean": 0.305,
+      "n": 199
+    },
+    "22": {
+      "mean": 0.181,
+      "n": 244
+    },
+    "23": {
+      "mean": 0.066,
+      "n": 299
+    },
+    "24": {
+      "mean": 0.022,
+      "n": 324
+    },
+    "25": {
+      "mean": 0.051,
+      "n": 336
+    },
+    "26": {
+      "mean": -0.055,
+      "n": 320
+    },
+    "27": {
+      "mean": -0.086,
+      "n": 303
+    },
+    "28": {
+      "mean": -0.116,
+      "n": 264
+    },
+    "29": {
+      "mean": -0.043,
+      "n": 227
+    },
+    "30": {
+      "mean": -0.087,
+      "n": 199
+    },
+    "31": {
+      "mean": -0.159,
+      "n": 171
+    },
+    "32": {
+      "mean": -0.161,
+      "n": 127
+    },
+    "33": {
+      "mean": -0.175,
+      "n": 100
+    },
+    "34": {
+      "mean": -0.2,
+      "n": 79
+    },
+    "35": {
+      "mean": -0.146,
+      "n": 53
+    },
+    "36": {
+      "mean": -0.15,
+      "n": 32
+    },
+    "37": {
+      "mean": -0.4,
+      "n": 46
+    }
+  },
+  "live_check": {
+    "players": 283,
+    "spearman": 0.208,
+    "top25_risers_up_so_far": 0.44,
+    "top25_fallers_down_so_far": 0.76
+  }
+}
