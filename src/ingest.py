@@ -8,14 +8,19 @@ Phase 1 pulled three player tables per season. Phase 2 adds:
   - onoff:    team defensive rating with each player on vs off the court
               (one call per team per season, so ~420 calls the first time)
 
+Phase 3 adds:
+  - draft:    every draft pick ever (one call), to tag rookie-scale contracts
+  - salaries: three CSV files from GitHub (not stats.nba.com), see config.py
+
 Run:  python -m src.ingest
 """
 import time
+import urllib.request
 
 import pandas as pd
-from nba_api.stats.endpoints import (leaguedashplayerstats, leaguedashptdefend,
-                                     leaguedashteamstats, leaguehustlestatsplayer,
-                                     teamplayeronoffsummary)
+from nba_api.stats.endpoints import (drafthistory, leaguedashplayerstats,
+                                     leaguedashptdefend, leaguedashteamstats,
+                                     leaguehustlestatsplayer, teamplayeronoffsummary)
 from nba_api.stats.static import teams as static_teams
 
 from src import config
@@ -112,12 +117,47 @@ def fetch_onoff(season: str, team_id: int) -> pd.DataFrame:
     return call_with_retry(call, f"{season} onoff team {team_id}")
 
 
+def fetch_draft() -> pd.DataFrame:
+    return call_with_retry(lambda: drafthistory.DraftHistory(
+        league_id="00",
+        timeout=config.TIMEOUT,
+    ).draft_history.get_data_frame(), "draft history")
+
+
+def download_salaries() -> None:
+    """Copy the salary CSVs from GitHub. Past seasons never change, but the
+    current contracts file is refreshed weekly (trades, signings)."""
+    config.SALARY_DIR.mkdir(parents=True, exist_ok=True)
+    for name in config.SALARY_FILES:
+        path = config.SALARY_DIR / name
+        age_days = (time.time() - path.stat().st_mtime) / 86400 if path.exists() else None
+        if age_days is not None and age_days < config.SALARY_REFRESH_DAYS:
+            continue
+        print(f"Downloading salaries: {name} ...")
+        def call():
+            with urllib.request.urlopen(config.SALARY_SOURCE_URL + name,
+                                        timeout=config.TIMEOUT) as resp:
+                return resp.read()
+        data = call_with_retry(call, name)
+        if len(data) < 1000:
+            raise RuntimeError(f"{name} looks too small ({len(data)} bytes) - stopping.")
+        path.write_bytes(data)
+
+
 def download_all() -> None:
     """Download every file that is missing (or stale, for the current season)."""
     config.RAW_DIR.mkdir(parents=True, exist_ok=True)
     onoff_dir = config.RAW_DIR / "onoff"
     onoff_dir.mkdir(exist_ok=True)
     team_ids = [t["id"] for t in static_teams.get_teams()]
+
+    # Phase 3. The draft file only changes once a year: delete it after each
+    # June draft to pick up the new rookies.
+    path = config.RAW_DIR / "draft_history.parquet"
+    if not path.exists():
+        print("Downloading draft history ...")
+        save(fetch_draft(), path, "draft history")
+    download_salaries()
 
     for season in config.SEASONS:
         for tag, measure, per_mode in config.PULLS:

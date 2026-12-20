@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from src import config
+from src.contracts import fair_pay, fit_market  # the same curve the surplus used
 
 COLORS = {"All-NBA tier": "#1f77b4", "Underrated": "#2ca02c", "Overrated": "#d62728", "": "#bbbbbb"}
 
@@ -76,6 +77,85 @@ def plot_weights() -> None:
     print(f"Saved {out}")
 
 
+CONTRACT_COLORS = {"Veteran": "#b5b5b5", "Rookie scale": "#257de0",
+                   "Minimum": "#f47230", "Two-way": "#00b894"}
+
+
+def plot_contracts(df: pd.DataFrame, season: str, market) -> None:
+    """Value added (y) vs pay as % of cap (x). The black line is fair pay:
+    dots to its LEFT were paid less than their production was worth
+    (bargains), dots to its RIGHT were paid more."""
+    fig, ax = plt.subplots(figsize=(11, 7.5))
+    for label, color in CONTRACT_COLORS.items():
+        part = df[df["CONTRACT"] == label]
+        if len(part):
+            ax.scatter(part["CAP_PCT"], part["VALUE_ADDED"], s=26, c=color, alpha=0.85,
+                       label=f"{label} ({len(part)})", edgecolors="white", linewidths=0.6)
+
+    curve = pd.DataFrame({"SEASON": season,
+                          "VALUE_ADDED": np.linspace(df["VALUE_ADDED"].min(),
+                                                     df["VALUE_ADDED"].max(), 300)})
+    ax.plot(fair_pay(curve, market), curve["VALUE_ADDED"], color="black", lw=2,
+            label="Fair pay for the value added")
+
+    to_label = pd.concat([df.nlargest(8, "SURPLUS_PCT"), df.nsmallest(6, "SURPLUS_PCT"),
+                          df.nlargest(3, "VALUE_ADDED")]).drop_duplicates("PLAYER_ID")
+    for _, r in to_label.iterrows():
+        ax.annotate(r["PLAYER_NAME"], (r["CAP_PCT"], r["VALUE_ADDED"]), fontsize=7.5,
+                    xytext=(4, 3), textcoords="offset points")
+
+    ax.axhline(0, color="#999999", lw=0.6, ls=":")
+    ax.set_xlabel("Salary as % of the salary cap")
+    ax.set_ylabel("Value added (value above a minimum-salary player x share of minutes)")
+    note = " (season in progress)" if season == config.CURRENT_SEASON else ""
+    ax.set_title(f"What players gave vs what they were paid, {season}{note}")
+    ax.legend(loc="lower right", fontsize=8, frameon=False)
+    for side in ["top", "right"]:
+        ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    out = config.OUTPUT_DIR / f"value_vs_pay_{season}.png"
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    print(f"Saved {out}")
+
+
+def plot_contract_types(df: pd.DataFrame) -> None:
+    """Average surplus per player by contract type, each completed season."""
+    done = df[df["SEASON"] != config.CURRENT_SEASON]
+    avg = done.groupby(["SEASON", "CONTRACT"])["SURPLUS_PCT"].mean().unstack()
+    fig, ax = plt.subplots(figsize=(10, 4.8))
+    for label in ["Rookie scale", "Minimum", "Veteran"]:
+        if label in avg:
+            ax.plot(avg.index, avg[label], marker="o", ms=5, lw=2,
+                    color=CONTRACT_COLORS[label] if label != "Veteran" else "#555555",
+                    label=label)
+    ax.axhline(0, color="#999999", lw=0.6, ls=":")
+    ax.set_ylabel("Average surplus per player (% of cap)")
+    ax.set_title("Which contracts give teams the most for the money?")
+    ax.tick_params(axis="x", labelrotation=45, labelsize=8)
+    ax.legend(frameon=False, fontsize=8)
+    for side in ["top", "right"]:
+        ax.spines[side].set_visible(False)
+    fig.tight_layout()
+    out = config.OUTPUT_DIR / "surplus_by_contract_type.png"
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    print(f"Saved {out}")
+
+
+def contract_charts() -> None:
+    path = config.PROCESSED_DIR / "player_contracts.parquet"
+    if not path.exists():
+        return
+    df = pd.read_parquet(path)
+    market = fit_market(df)
+    for season in config.CONTRACT_CHART_SEASONS:
+        sdf = df[df["SEASON"] == season]
+        if len(sdf):
+            plot_contracts(sdf, season, market)
+    plot_contract_types(df)
+
+
 def main() -> None:
     values = pd.read_parquet(config.PROCESSED_DIR / "player_values.parquet")
     for season in config.CHART_SEASONS:
@@ -85,6 +165,7 @@ def main() -> None:
             continue
         plot_season(sdf, season)
     plot_weights()
+    contract_charts()
 
 
 if __name__ == "__main__":

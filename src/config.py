@@ -98,3 +98,52 @@ OVERRATED_RESID = -1.0   # residual <= -1 and PPG z > 0
 # DARKO CSVs you download by hand go in data/external/ named
 # darko_<season>.csv, e.g. darko_2025-26.csv. They are never committed.
 DARKO_PATTERN = "darko_*.csv"
+
+# ---- Contracts (phase 3) -------------------------------------------------
+# Salaries come from the public GitHub repo gabriel1200/site_Data, which
+# collects them from Spotrac. Saved to data/external/salaries/ (ignored by
+# Git): not ours to redistribute. Only % of cap and our results are published.
+SALARY_DIR = EXTERNAL_DIR / "salaries"
+SALARY_SOURCE_URL = "https://raw.githubusercontent.com/gabriel1200/site_Data/master/"
+SALARY_FILES = [
+    "nba_payroll_history.csv",  # every team's payroll per season, 2013-14 to 2025-26
+    "nba_salaries.csv",         # current contracts (the 2026-27 column), with nba_id
+    "sal_crosswalk.csv",        # Spotrac id -> nba_id for recent players
+]
+SALARY_REFRESH_DAYS = 7  # current contracts change with trades and signings
+
+# Salary cap by season, from the NBA's yearly announcements (pr.nba.com).
+SALARY_CAP = {
+    "2013-14": 58_679_000, "2014-15": 63_065_000, "2015-16": 70_000_000,
+    "2016-17": 94_143_000, "2017-18": 99_093_000, "2018-19": 101_869_000,
+    "2019-20": 109_140_000, "2020-21": 109_140_000, "2021-22": 112_414_000,
+    "2022-23": 123_655_000, "2023-24": 136_021_000, "2024-25": 140_588_000,
+    "2025-26": 154_647_000, "2026-27": 164_961_000,
+}
+# Minimum salary for a player with 2 years of service. A one-year minimum deal
+# for any veteran counts against the cap at exactly this amount (the league
+# pays the rest), so a cap hit at or below it is a minimum deal. 2017-18 on
+# from salaryswish.com/minimum-salary-faq; earlier years are the most common
+# cap hit in each season's payroll data, which matches the later years too.
+MIN_SALARY_2YR = {
+    "2013-14": 884_293, "2014-15": 915_243, "2015-16": 947_276,
+    "2016-17": 980_431, "2017-18": 1_471_382, "2018-19": 1_512_601,
+    "2019-20": 1_620_564, "2020-21": 1_620_564, "2021-22": 1_669_178,
+    "2022-23": 1_836_090, "2023-24": 2_019_706, "2024-25": 2_087_519,
+    "2025-26": 2_296_274, "2026-27": 2_449_421,
+}
+MAX_CAP_PCT = 35.0          # the biggest contracts start at 35% of the cap
+ROOKIE_SCALE_SEASONS = 4    # first-round picks: 2 guaranteed years + 2 team options
+# Spotrac and stats.nba.com spell a few names differently. Keys and values
+# are normalized names (lowercase, no accents or punctuation). Matching is
+# within a season, so Kenyon Martin and his son KJ never get mixed up.
+NAME_ALIASES = {
+    "nene hilario": "nene",
+    "kenyon martin": "kj martin",       # Spotrac: Kenyon Martin Jr.
+    "vincent williams": "vince williams",
+}
+# Fit the market curve on contracts teams and players negotiate in the open
+# market (veteran deals and minimum deals). Rookie-scale pay is set by draft
+# slot and two-way pay by rule, so they're left out of the fit.
+MARKET_TYPES = ["Veteran", "Minimum"]
+CONTRACT_CHART_SEASONS = ["2025-26", CURRENT_SEASON]

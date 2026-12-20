@@ -1,6 +1,6 @@
 # NBA player value model
 
-A Python model that grades every NBA player from 2013-14 to the current 2026-27 season on one value score built from box-score, tracking and on/off stats, with weights learned from team results, then flags players who are better or worse than their scoring suggests. Data comes from stats.nba.com through [nba_api](https://github.com/swar/nba_api); the pipeline rebuilds from a local cache with one command.
+A Python model that grades every NBA player from 2013-14 to the current 2026-27 season on one value score built from box-score, tracking and on/off stats, with weights learned from team results, then flags players who are better or worse than their scoring suggests, and which contracts give teams the most for their money. Data comes from stats.nba.com through [nba_api](https://github.com/swar/nba_api); the pipeline rebuilds from a local cache with one command.
 
 ![Value vs points per game, 2025-26](outputs/value_vs_ppg_2025-26.png)
 
@@ -25,6 +25,22 @@ Each dot is a player with enough minutes. The black line is the value you would 
 **Most overrated by scoring (above-average scorers):** Toumani Camara, Aaron Nesmith, Jabari Smith Jr., Dillon Brooks and Ace Bailey all score more than their efficiency, playmaking and measured defense support. Camara and Nesmith are also where this model and DARKO disagree most (see Limits).
 
 The 2026-27 leaderboard is in [outputs/](outputs/). About 30 games in, each player's numbers are blended with last season's until enough minutes build up.
+
+## Contract value (phase 3)
+
+![Value added vs salary, 2025-26](outputs/value_vs_pay_2025-26.png)
+
+Each dot is a graded player, placed by salary (% of the cap) and **value added**: his value score above a minimum-salary player, times the share of the season he was on the court. The black line is **fair pay** for that much value. Dots left of the line are bargains; dots right of it cost more than they gave.
+
+- **Veterans are paid for the past.** Across 13 completed seasons, veteran contracts cost about 5% of the cap more than their production that season was worth, and only 1 in 5 beat fair pay. Minimum deals beat it 85% of the time.
+- **Rookie deals are a coin flip that pays off big.** Only 55% of rookie-scale players play above replacement level, but 70% of those are bargains. In 2025-26, Amen Thompson, Victor Wembanyama and Stephon Castle were each worth 13 to 16% of the cap more than they were paid.
+- **Best veteran deals in 2025-26:** Ryan Rollins (MIL) gave the value of a 23%-of-cap player for 2.6%. Tre Jones (CHI), Neemias Queta (BOS) and Cam Spencer (MEM) were close behind.
+- **Worst deals are mostly injuries.** Jayson Tatum, Anthony Davis and Joel Embiid played well when healthy, but max salaries for 500 to 1,200 minutes can't pay off. Zach LaVine and Khris Middleton are the exceptions: they played most of the season at or below replacement level.
+- **Stars hit a ceiling.** The best players are paid near the max, and the max caps what anyone can earn, so the model can't show how much more than the max a Jokić is worth (see Limits).
+
+![Average surplus by contract type](outputs/surplus_by_contract_type.png)
+
+Every player-season, with salary, tag, fair pay and surplus, is in [outputs/contract_value.csv](outputs/contract_value.csv). Surplus in millions is shown at the 2026-27 cap so seasons compare.
 
 ## How well it works
 
@@ -64,7 +80,7 @@ pip install -r requirements.txt
 python run_all.py
 ```
 
-The first run downloads about 530 tables (about 25 minutes, sleeping between calls to respect the API; most are on/off splits, one per team per season). An interrupted run resumes where it stopped. Later runs read the cache and refresh the current season at most every 12 hours.
+The first run downloads about 530 tables from stats.nba.com plus three salary files from GitHub (about 25 minutes, sleeping between calls to respect the API; most are on/off splits, one per team per season). An interrupted run resumes where it stopped. Later runs read the cache and refresh the current season at most every 12 hours.
 
 To run the DARKO benchmark, download season CSVs from [darko.app](https://www.darko.app) (season dropdown, then Download CSV) and save them as `data/external/darko_<season>.csv`, for example `darko_2025-26.csv`. Without them, the benchmark step is skipped. stats.nba.com blocks most cloud servers, so run it from a home connection.
 
@@ -83,11 +99,20 @@ To run the DARKO benchmark, download season CSVs from [darko.app](https://www.da
 7. **Learned weights:** ridge regression of next-season team net rating on minutes-weighted roster averages of the four pillars, validated by leaving one season out. Result: A 32%, B 27%, C 9%, D 32%.
 8. **Value and hype check:** the weighted sum is re-scaled to a z-score within season. A line of value on points per game gives each player's expected value from scoring; the residual drives the labels (*Underrated* at +1 or more, *Overrated* at -1 or less for above-average scorers, *All-NBA tier* at value 2 or more).
 
+9. **Contract value (phase 3):**
+   - **Salary** is each player's cap hit as a share of that season's salary cap, so a 2014 salary and a 2026 salary compare.
+   - **Contract tags:** *rookie scale* is a first-round pick's first four seasons (from the NBA's draft history; it agrees with Spotrac's own labels on 98% of player-seasons). *Minimum* is a cap hit at or below the two-year minimum salary, which is what every one-year veteran minimum deal counts against the cap. *Two-way* comes from the source's labels. Everything else is *veteran*.
+   - **Value added** = (value score − replacement level) × minutes ÷ (games × 48). Replacement level is the median value of minimum-salary players that season, about −0.4: what any team can sign at any time for the least money.
+   - **Market curve:** isotonic regression (the best-fitting curve that only goes up) of salary on value added, fit on veteran and minimum contracts from completed seasons. Rookie-scale pay is set by draft slot, so it's left out. Held out one season at a time, it explains 38% of pay differences; the value score alone, ignoring minutes, explains 31%.
+   - **Fair pay** is that curve with its bottom moved to the minimum salary, because the market pays even replacement-level veterans about 6% of the cap for past seasons. The top stays where the market pays its best players. **Surplus** = fair pay − actual salary.
+
 Team net rating is never a player input: it's only the target for learning the weights, one season ahead, so team quality can't leak into a player's score. All settings live in [src/config.py](src/config.py).
 
 ## Data sources
 
 - **[stats.nba.com](https://www.nba.com/stats)** via the [nba_api](https://github.com/swar/nba_api) package: all player statistics. Downloads are cached in `data/raw/` and not committed.
+- **Salaries:** the public [gabriel1200/site_Data](https://github.com/gabriel1200/site_Data) repository, which collects team payrolls and current contracts from [Spotrac](https://www.spotrac.com/nba/). The files are downloaded to `data/external/salaries/` and not committed; the repo publishes only salary as % of the cap and its own results. Salary cap figures are from the NBA's yearly announcements ([2026-27](https://pr.nba.com/2026-27-salary-cap/)); minimum salaries from [SalarySwish](https://www.salaryswish.com/minimum-salary-faq).
+- **Draft history:** `DraftHistory` from stats.nba.com, for rookie-scale tags.
 - **[DARKO](https://www.darko.app)**, by Kostya Medvedovsky: the benchmark used to validate the score. DARKO's files were downloaded by hand, are used locally for checks only and are not redistributed here; only summary results (rank correlations) are published.
 
 ## Limits
@@ -97,15 +122,18 @@ Team net rating is never a player input: it's only the target for learning the w
 - **Playmaking specialists in bench roles** (T.J. McConnell) still rank high, because the primary-creator role average they're shrunk toward is high.
 - **The learned weights only tie equal weights,** so the exact numbers aren't precise. The finding that rebounding matters little is consistent across folds.
 - **Traded players** count fully for their last team in the team model.
+- **Contract value is one season at a time.** A long deal that is bad today may have been fair when signed, and the model doesn't price future years, injury risk or what a player means to ticket sales.
+- **The max salary hides star value.** Fair pay is learned from real salaries, which stop at the max, so the best players can look fairly paid or even overpaid when the open market would pay them far more.
+- **Salary gaps:** 2013-14 Charlotte is missing from the salary source (it repeats New Orleans' payroll), so those players have no contract value. About 3% of graded player-seasons have no salary match.
 
 ## Roadmap
 
 1. **Phase 2, better score (done):** role clusters, tracking and hustle defense, on/off data, shrinkage of small samples, weights learned from team results, and a DARKO benchmark.
-2. **Phase 3, contract value:** salary as a share of the cap, with rookie-scale and minimum deals tagged.
+2. **Phase 3, contract value (done):** salary as a share of the cap, rookie-scale and minimum tags, value added over replacement, a market curve and surplus per contract.
 3. **Phase 4, championship archetypes:** what the top-8 rotations of past contenders share, and which current teams match.
 4. **Phase 5, next season:** which players are likely to improve or decline, tested season by season.
 5. **Phase 6, playoff simulator** (optional).
 
 ## License
 
-Code is released under the [MIT License](LICENSE). NBA data belongs to the NBA; DARKO data belongs to its author.
+Code is released under the [MIT License](LICENSE). NBA data belongs to the NBA; DARKO data belongs to its author; salary data belongs to its collectors.
