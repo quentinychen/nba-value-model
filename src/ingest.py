@@ -307,7 +307,7 @@ def combine_teams() -> pd.DataFrame:
     frames = []
     for season in config.SEASONS:
         t = pd.read_parquet(config.RAW_DIR / f"team_{season}.parquet")
-        t = t[["TEAM_ID", "TEAM_NAME", "GP", "NET_RATING"]].copy()
+        t = t[["TEAM_ID", "TEAM_NAME", "GP", "W", "L", "NET_RATING"]].copy()
         t.insert(0, "SEASON", season)
         frames.append(t)
     return pd.concat(frames, ignore_index=True)

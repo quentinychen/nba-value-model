@@ -322,6 +322,96 @@ def trajectory_charts() -> None:
     print(f"Saved {out}")
 
 
+SIM_SHADES = {"P_CONF_FINALS": "#c6dcf7", "P_FINALS": "#7fb1ee", "P_TITLE": "#257de0"}
+
+
+def simulator_charts() -> None:
+    path = config.PROCESSED_DIR / "simulator.json"
+    if not path.exists():
+        return
+    with open(path) as f:
+        sim = json.load(f)
+
+    # 1. This season's odds: conference finals, Finals and title, nested bars
+    #    (every title run is also a Finals run, and so on).
+    odds_path = config.OUTPUT_DIR / f"title_odds_{config.CURRENT_SEASON}.csv"
+    if odds_path.exists():
+        cur = pd.read_csv(odds_path).head(12)[::-1]
+        fig, ax = plt.subplots(figsize=(9, 5.8))
+        labels = {"P_CONF_FINALS": "Reach conference finals", "P_FINALS": "Reach the Finals",
+                  "P_TITLE": "Win the title"}
+        for col, color in SIM_SHADES.items():
+            ax.barh(cur["TEAM_ABBREVIATION"], cur[col] * 100, height=0.7, color=color, label=labels[col])
+        for yy, r in enumerate(cur.itertuples()):
+            ax.text(r.P_CONF_FINALS * 100 + 1, yy,
+                    f"title {r.P_TITLE:.0%}  ({r.W}-{r.L}, strength {r.STRENGTH:+.1f})",
+                    va="center", fontsize=7.5, color="#191919")
+        ax.set_xlim(0, 100)
+        ax.set_xlabel("Chance (%)")
+        ax.set_title(f"{config.CURRENT_SEASON} title odds after about {sim['current_games_played']} games "
+                     f"({sim['sims']:,} simulated seasons)", fontsize=10)
+        ax.legend(loc="lower right", fontsize=8, frameon=False)
+        _clean(ax)
+        fig.tight_layout()
+        out = config.OUTPUT_DIR / f"title_odds_{config.CURRENT_SEASON}.png"
+        fig.savefig(out, dpi=150)
+        plt.close(fig)
+        print(f"Saved {out}")
+
+    # 2. The backtest. Left: when the simulator said X%, did it happen about
+    #    X% of the time? Right: the title chance it gave each real champion.
+    bt_path = config.OUTPUT_DIR / "playoff_backtest.csv"
+    if not bt_path.exists():
+        return
+    bt = pd.read_csv(bt_path)
+    long = []
+    for r, col in [(2, "P_ROUND2"), (3, "P_ROUND3"), (4, "P_ROUND4"), (5, "P_TITLE")]:
+        hit = bt["CHAMPION"] if r == 5 else bt["ROUND"] >= r
+        long.append(pd.DataFrame({"p": bt[col], "hit": hit.astype(int)}))
+    long = pd.concat(long)
+    long["bin"] = pd.cut(long["p"], [0, .05, .15, .3, .5, .7, .85, 1.0001], include_lowest=True)
+    cal = long.groupby("bin", observed=True).agg(n=("p", "size"), pred=("p", "mean"), hit=("hit", "mean"))
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.8), gridspec_kw={"width_ratios": [1, 1.3]})
+    ax1.plot([0, 100], [0, 100], color="#999999", lw=0.8, ls=":")
+    ax1.scatter(cal["pred"] * 100, cal["hit"] * 100, s=cal["n"] * 0.6 + 15, color="#257de0",
+                edgecolors="white", linewidths=1.2, zorder=3)
+    for r in cal.itertuples():
+        ax1.text(r.pred * 100 + 2.5, r.hit * 100 + (2.5 if r.pred < 0.05 else -2.5), f"n={r.n}",
+                 fontsize=7, color="#666666")
+    ax1.set_xlim(0, 100)
+    ax1.set_ylim(0, 100)
+    ax1.set_xlabel("Simulator's chance (%)")
+    ax1.set_ylabel("How often it happened (%)")
+    ax1.set_title("Reach round 2, 3, Finals, title:\nsaid vs happened (on the line = honest)", fontsize=9.5)
+    _clean(ax1)
+
+    champ = bt[bt["CHAMPION"]].sort_values("SEASON")
+    fav = bt.loc[bt.groupby("SEASON")["P_TITLE"].idxmax()].set_index("SEASON")
+    x = np.arange(len(champ))
+    won_fav = [fav.loc[s, "TEAM_ABBREVIATION"] == a for s, a in zip(champ["SEASON"], champ["TEAM_ABBREVIATION"])]
+    ax2.bar(x, champ["P_TITLE"] * 100, color=["#257de0" if w else "#f47230" for w in won_fav], width=0.7)
+    for xx, r, w in zip(x, champ.itertuples(), won_fav):
+        ax2.text(xx, r.P_TITLE * 100 + 1.5, r.TEAM_ABBREVIATION, ha="center", fontsize=7)
+        if not w:
+            ax2.text(xx, -9, f"fav {fav.loc[r.SEASON, 'TEAM_ABBREVIATION']}", ha="center",
+                     fontsize=6.5, color="#f47230")
+    ax2.axhline(100 / 16, color="#999999", lw=0.8, ls=":")
+    ax2.text(-0.4, 95, "dotted line: all 16 teams equal (6%)", fontsize=7, color="#666666")
+    ax2.set_xticks(x, [s[2:] for s in champ["SEASON"]], fontsize=7.5)
+    ax2.set_ylim(-12, 100)
+    ax2.set_ylabel("Title chance before the playoffs (%)")
+    b = sim["backtest"]
+    ax2.set_title(f"Chance given to the real champion (blue = it was the favourite, "
+                  f"{b['favourite_won']} of {b['seasons']})", fontsize=9.5)
+    _clean(ax2)
+    fig.tight_layout()
+    out = config.OUTPUT_DIR / "playoff_backtest.png"
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    print(f"Saved {out}")
+
+
 def main() -> None:
     values = pd.read_parquet(config.PROCESSED_DIR / "player_values.parquet")
     for season in config.CHART_SEASONS:
@@ -334,6 +424,7 @@ def main() -> None:
     contract_charts()
     archetype_charts()
     trajectory_charts()
+    simulator_charts()
 
 
 if __name__ == "__main__":

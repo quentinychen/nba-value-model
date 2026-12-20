@@ -205,3 +205,14 @@ GBM_PARAMS = {"max_iter": 300, "learning_rate": 0.04, "max_depth": 3,
               "min_samples_leaf": 40, "l2_regularization": 1.0}
 # Ages for the age-curve spline in the simpler model.
 AGE_KNOTS = 5
+
+# ---- Playoff simulator (phase 6) ------------------------------------------
+N_SIMS = 10_000          # simulated seasons; title odds move by under 1 point between runs
+SIM_SEED = 42            # same random draws every run, so results are repeatable
+SEASON_GAMES = 82
+# 2019-20's playoffs were played in the Orlando bubble: no home crowds.
+BUBBLE_SEASON = "2019-20"
+# Conferences haven't changed since 2004-05 (New Orleans and Charlotte kept
+# their sides through their renames), so one list covers every season here.
+EAST_TEAMS = {"ATL", "BOS", "BKN", "CHA", "CHI", "CLE", "DET", "IND",
+              "MIA", "MIL", "NYK", "ORL", "PHI", "TOR", "WAS"}

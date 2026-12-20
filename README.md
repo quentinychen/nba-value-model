@@ -1,6 +1,6 @@
 # NBA player value model
 
-A Python model that grades every NBA player from 2013-14 to the current 2026-27 season on one value score built from box-score, tracking and on/off stats, with weights learned from team results, then flags players who are better or worse than their scoring suggests, which contracts give teams the most for their money, how championship contenders are built, and which players are likely to improve or decline next season. Data comes from stats.nba.com through [nba_api](https://github.com/swar/nba_api); the pipeline rebuilds from a local cache with one command.
+A Python model that grades every NBA player from 2013-14 to the current 2026-27 season on one value score built from box-score, tracking and on/off stats, with weights learned from team results, then flags players who are better or worse than their scoring suggests, which contracts give teams the most for their money, how championship contenders are built, which players are likely to improve or decline next season, and who is likely to win this season's title. Data comes from stats.nba.com through [nba_api](https://github.com/swar/nba_api); the pipeline rebuilds from a local cache with one command.
 
 ![Value vs points per game, 2025-26](outputs/value_vs_ppg_2025-26.png)
 
@@ -103,6 +103,40 @@ The full model beats every simple rule on every measure, but most of what it kno
 
 Below-average players are projected to rise most of all (Tyus Jones, Sion James, Herbert Jones). That's mostly regression to the mean: a weak season is partly bad luck, and a player who keeps a rotation spot usually bounces back. The model can't see who loses his spot, though (see Limits). Every regular's projection, with a chance of improving and of declining by 0.5+, is in [outputs/projections_2027-28.csv](outputs/projections_2027-28.csv); the 2026-27 projections from last season are in [outputs/projections_2026-27.csv](outputs/projections_2026-27.csv), and every back-tested prediction is in [outputs/trajectory_backtest.csv](outputs/trajectory_backtest.csv).
 
+## Playoff simulator (phase 6)
+
+![2026-27 title odds](outputs/title_odds_2026-27.png)
+
+The simulator plays out the rest of the 2026-27 regular season, the play-in and the playoffs 10,000 times, game by game, and counts how often each team reaches each round. It has three parts, each tested on seasons it never saw.
+
+**1. Team strength, in net rating points.** Two measurements of the same thing are blended: the team's own net rating (what has happened so far) and a **roster rating**, the minutes-weighted value score of its 8 most-used players converted to net rating points (who they have; it explains 62% of the spread in team net rating). The blend is the same shrinkage formula phase 2 used for players, with games in place of minutes: `strength = (games × net rating + k × roster rating) / (games + k)`. Here k isn't tuned; it comes from two measured spreads. One game's result lands about 14.8 points per 100 possessions away from what the two teams' ratings expect, and a team's true level sits about 2.6 points from its roster rating, so k = 14.8² / 2.6² ≈ **33 games**. After about 33 games a team's own results count as much as its roster. At 27 games into 2026-27, they count a little less.
+
+**2. A game model.** A logistic curve fit on 1,089 playoff games since 2013-14 gives the chance that the home team wins one game. Each candidate was trained on every season but one and scored on the season it never saw:
+
+| Predicting one playoff game, unseen seasons | Log loss (lower = better) | Right |
+|---|---|---|
+| Coin flip | 0.693 | 50% |
+| Home court only | 0.677 | 59% |
+| Roster rating + home court | 0.650 | 63% |
+| Net rating + home court | 0.641 | 64% |
+| **Blend + home court** | **0.638** | **65%** |
+| Blend + home court + **star power** (phase 4's best two players) | **0.635** (chosen) | 64% |
+| Blend + home court + all seven phase 4 roster-build features | 0.638 | 65% |
+
+The blend beats either measurement alone. Of phase 4's roster-build features, only star power adds anything once strength is known: with two teams of equal strength, the one with the better top two players wins slightly more often in the playoffs. The gain is small, and the other five features (depth, three-point rate, rim protection, defense, big men) only add noise, which agrees with phase 4's finding that archetypes describe contenders more than they predict them. Home court is worth about 3 points per 100 possessions: equal teams win 59% at home. A team 6 points better wins 75% at home and 59% away.
+
+**3. Series and brackets.** Series are best-of-7 with home court on games 1, 2, 5 and 7 for the team with the better record. Applied to all 195 real series since 2013-14, the model's favourite won 71% (the home-court team won 72%, but the model's probabilities were sharper: log loss 0.54 against 0.59 for "home court wins 72% of the time").
+
+**Backtest: 13 past brackets.** For every season since 2013-14, the simulator played the real first-round bracket 10,000 times with a game model that never saw that season:
+
+- The real champion was the pre-playoff favourite in **7 of 13** seasons and got an average title chance of **30%**, against 6% if all 16 teams were equal.
+- The misses were the famous upsets: 2015-16 Cleveland (7%, behind the 73-win Warriors), 2018-19 Toronto (9%), 2019-20 Lakers (9%, bubble) and 2025-26 New York (1%).
+- The chances are honest: when the simulator gave a team a 20% chance of reaching a round, it happened about 22% of the time, and the same holds in most ranges (left chart below). The weakest range is 50-70%: those teams made it 47% of the time, so the simulator is a little too sure of its mid-sized favourites.
+
+![Backtest of the simulator](outputs/playoff_backtest.png)
+
+**This season, after about 27 games.** San Antonio is the favourite at **36%** (23-6, the best net rating, Wembanyama), then Boston 18%, the Lakers 10%, Detroit 9% and Houston 7%. Detroit is ahead of better Western teams because the East is weaker: it reaches the conference finals in 47% of runs. Two teams show what the roster rating adds. Minnesota is 20-9 with a +7.3 net rating, but its rotation rates as an average team, so the simulator treats much of its start as luck (1% title). Denver is 14-12 with a negative net rating, but its roster rates +5.3 (Jokić), so it's expected to play better from here (2%). The simulator's conference-finals chances rank teams almost the same way as phase 4's model (rank correlation 0.91). Every team's chances of the top 6, the playoffs and each round are in [outputs/title_odds_2026-27.csv](outputs/title_odds_2026-27.csv), and every back-tested bracket is in [outputs/playoff_backtest.csv](outputs/playoff_backtest.csv).
+
 ## How well it works
 
 **Against winning.** The pillar weights are learned by predicting each team's *next-season* net rating from its players' previous-season pillars, testing on one held-out season at a time:
@@ -141,7 +175,7 @@ pip install -r requirements.txt
 python run_all.py
 ```
 
-The first run downloads about 545 tables from stats.nba.com plus three salary files from GitHub (about 25 minutes, sleeping between calls to respect the API; most are on/off splits, one per team per season). An interrupted run resumes where it stopped. Later runs read the cache and refresh the current season at most every 12 hours.
+The first run downloads about 545 tables from stats.nba.com plus three salary files from GitHub (about 25 minutes, sleeping between calls to respect the API; most are on/off splits, one per team per season). An interrupted run resumes where it stopped. Later runs read the cache and refresh the current season at most every 12 hours. The playoff simulator needs no new downloads; it takes about 20 seconds.
 
 To run the DARKO benchmark, download season CSVs from [darko.app](https://www.darko.app) (season dropdown, then Download CSV) and save them as `data/external/darko_<season>.csv`, for example `darko_2025-26.csv`. Without them, the benchmark step is skipped. stats.nba.com blocks most cloud servers, so run it from a home connection.
 
@@ -182,6 +216,15 @@ To run the DARKO benchmark, download season CSVs from [darko.app](https://www.da
    - **Chances:** a player's chance of improving by 0.5+ = the share of the model's own out-of-sample misses that, added to his prediction, land at +0.5 or more. This uses the real spread of misses instead of assuming a bell curve.
    - **Projections:** the model with the lowest unseen-season error (the full model) is trained on every pair before the projected season. 2026-27 is projected from 2025-26 (a check), and 2027-28 from 2026-27 so far.
 
+12. **Playoff simulator (phase 6):**
+   - **Games:** every playoff game since 2013-14 from the phase 4 game logs, one row per game from the home team's side. Margins are converted to points per 100 possessions (possessions ≈ FGA + 0.44 × FTA − offensive rebounds + turnovers). The 2019-20 bubble games count as neutral-court games.
+   - **Roster rating:** the minutes-weighted average value score of each team's top 8 (phase 4's rotation), turned into net rating points by a straight line fit on completed seasons.
+   - **Strength:** `(games × net rating + k × roster rating) / (games + k)`, with k = σ²(one game) / σ²(true strength around the roster rating). σ(one game) is the spread of playoff game margins around what the two teams' net ratings expected. σ(true strength) is the spread of net rating around the roster rating, minus the part that is a season's own game-to-game luck. The same two numbers give how unsure each strength still is.
+   - **Game model:** logistic regression without an intercept on home court (1, or 0 in the bubble) and the strength gap, plus phase 4 roster-build gaps when they help. Penalty strengths are chosen inside each training set (nested cross-validation), as in phase 4; the input set with the lowest unseen-season log loss is kept.
+   - **Series:** a best-of-7 is simulated by playing all 7 games, which picks the same winner as stopping at 4 wins. The exact chance (used to score real series) adds up the binomial chances of winning h of 4 home games and a of 3 away games with h + a ≥ 4.
+   - **This season:** each simulation draws every team's true strength around its blended strength, with only the uncertainty beyond a full season's (the game model was fit on full-season strengths, which already carry that much error). The remaining games are won with probability 0.5 + 0.029 × strength (fit on past seasons), seeds 1-6 go straight in, seeds 7-10 play the play-in, and the bracket runs 1-8, 4-5, 3-6, 2-7 in each conference. Home court always goes to the better record.
+   - **Backtest:** each past season's real round-1 bracket (rebuilt from game ids by following the teams that advanced), simulated with a game model that left that season out.
+
 Team net rating is never a player input: it's only the target for learning the weights, one season ahead, so team quality can't leak into a player's score. All settings live in [src/config.py](src/config.py).
 
 ## Data sources
@@ -205,6 +248,8 @@ Team net rating is never a player input: it's only the target for learning the w
 - **Projections only cover players who stay regulars.** About 20% of regulars aren't regulars the next season (injury, a smaller role or out of the league), and the model never sees them. That can make weak players look more likely to bounce back than they are, because some who got worse dropped out. (Counting players with as few as 100 minutes the next season barely changed the results, so most of the bounce-back is real regression to the mean.)
 - **Most of next season's change is unpredictable.** The full model explains 20% of it. It can't see injuries, trades, coaching changes or a new role.
 - **This season's projections lean on a partial season,** and this season's value scores are blended with last season's, so trends are muted until more games are played.
+- **The simulator doesn't know about injuries, trades or schedules.** Strength is fixed for the season, rest-of-season games ignore who the opponent is, and a star who missed the first 27 games barely counts in this season's roster rating.
+- **Thirteen brackets is a small test.** The calibration chart uses every team and round, but the title results rest on 13 champions.
 - **Salary gaps:** 2013-14 Charlotte is missing from the salary source (it repeats New Orleans' payroll), so those players have no contract value. About 3% of graded player-seasons have no salary match.
 
 ## Roadmap
@@ -213,7 +258,7 @@ Team net rating is never a player input: it's only the target for learning the w
 2. **Phase 3, contract value (done):** salary as a share of the cap, rookie-scale and minimum tags, value added over replacement, a market curve and surplus per contract.
 3. **Phase 4, championship archetypes (done):** three types of conference finalist, a test of whether roster build predicts deep runs, and this season's contenders.
 4. **Phase 5, improve or decline (done):** an age curve, four models tested on unseen seasons, a live check on this season and projections for next season.
-5. **Phase 6, playoff simulator** (optional).
+5. **Phase 6, playoff simulator (done):** team strength from net rating and roster, a playoff game model tested on unseen seasons, 13 back-tested brackets and this season's title odds.
 
 ## License
 
