@@ -1,4 +1,11 @@
-"""Step 3: filter to real samples and build the three pillars.
+"""Build the four pillars for every player-season.
+
+Phase 2 changes from phase 1:
+  - Every player with 100+ minutes gets pillar scores (the team model and
+    shrinkage need bench players too). The z-scores still use the players
+    above the minutes floor as the reference group, so the scale is the same.
+  - Pillar A gets a small credit for self-creation (unassisted makes).
+  - New pillar D, defense: tracking, hustle and on/off, averaged over two seasons.
 
 Run:  python -m src.features
 """
@@ -18,60 +25,114 @@ def minutes_floor(season_df: pd.DataFrame) -> float:
     return config.MIN_MINUTES_FULL_SEASON * games / config.FULL_SEASON_GAMES
 
 
-def clip(s: pd.Series) -> pd.Series:
-    """Cap a feature at its 1st and 99th percentile so outliers can't dominate."""
-    lo, hi = s.quantile([config.CLIP_LOW, config.CLIP_HIGH])
-    return s.clip(lo, hi)
-
-
 def z(s: pd.Series) -> pd.Series:
-    """Standard score: 0 = league average this season, 1 = one std dev above."""
+    """Standard score: 0 = average of this group, 1 = one std dev above."""
     return (s - s.mean()) / s.std(ddof=0)
 
 
-def efficiency_vs_load(df: pd.DataFrame) -> pd.Series:
-    """How far each player's TS% sits above what's normal for their usage.
+class Scaler:
+    """Clip and z-score using a REFERENCE group (players above the floor),
+    then apply the same numbers to everyone. That way a 150-minute player is
+    measured on the same ruler as the regulars instead of moving the ruler."""
 
-    Fit TS% = a + b*USG + c*USG^2 with every player weighted by minutes,
-    then return the residual (actual minus expected).
+    def __init__(self, ref: pd.DataFrame):
+        self.ref = ref
+
+    def clip(self, s: pd.Series, col: str) -> pd.Series:
+        lo, hi = self.ref[col].quantile([config.CLIP_LOW, config.CLIP_HIGH])
+        return s.clip(lo, hi)
+
+    def z(self, s: pd.Series, col: str) -> pd.Series:
+        r = self.clip(self.ref[col], col)
+        return (self.clip(s, col) - r.mean()) / r.std(ddof=0)
+
+
+def efficiency_curve(ref: pd.DataFrame) -> np.ndarray:
+    """Fit TS% = a + b*USG + c*USG^2 on the regulars, weighted by minutes.
+
+    The fit uses clipped values so a few extreme shooters can't bend it.
+    np.polyfit weights multiply the residuals, so pass sqrt(minutes).
     """
-    x, y, w = df["USG_PCT"], df["TS_PCT"], df["TOTAL_MIN"]
-    # np.polyfit weights multiply the residuals, so pass sqrt(minutes)
-    coefs = np.polyfit(x, y, deg=2, w=np.sqrt(w))
-    return y - np.polyval(coefs, x)
+    x = ref["USG_PCT"].clip(*ref["USG_PCT"].quantile([config.CLIP_LOW, config.CLIP_HIGH]))
+    y = ref["TS_PCT"].clip(*ref["TS_PCT"].quantile([config.CLIP_LOW, config.CLIP_HIGH]))
+    return np.polyfit(x, y, deg=2, w=np.sqrt(ref["TOTAL_MIN"]))
+
+
+def two_season_average(df: pd.DataFrame, cols: list) -> pd.DataFrame:
+    """Average each column over this season and last, weighted by minutes.
+
+    One season of defensive tracking is mostly noise; two seasons halves it.
+    If a player has no previous season, his single season is used.
+    """
+    df = df.copy()
+    df["YEAR"] = df["SEASON"].str[:4].astype(int)
+    prev = df[["PLAYER_ID", "YEAR", "TOTAL_MIN"] + cols].copy()
+    prev["YEAR"] += 1  # last season's row lines up with this season
+    m = df.merge(prev, on=["PLAYER_ID", "YEAR"], how="left", suffixes=("", "_PREV"))
+    for c in cols:
+        w_now = m["TOTAL_MIN"].where(m[c].notna(), 0)
+        w_prev = m["TOTAL_MIN_PREV"].where(m[f"{c}_PREV"].notna(), 0).fillna(0)
+        total = w_now + w_prev
+        m[c] = ((m[c].fillna(0) * w_now + m[f"{c}_PREV"].fillna(0) * w_prev) / total).where(total > 0)
+    return m.drop(columns=["YEAR", "TOTAL_MIN_PREV"] + [f"{c}_PREV" for c in cols])
+
+
+def add_defense_parts(data: pd.DataFrame, defense: pd.DataFrame) -> pd.DataFrame:
+    df = data.merge(defense, on=["SEASON", "PLAYER_ID"], how="left")
+    # Per-36-minute rates, so starters and bench players compare fairly
+    if "CONTESTED_SHOTS" in df:
+        df["CONTESTS_36"] = df["CONTESTED_SHOTS"] / df["TOTAL_MIN"] * 36
+        df["DEFLECTIONS_36"] = df["DEFLECTIONS"] / df["TOTAL_MIN"] * 36
+    else:
+        df["CONTESTS_36"] = df["DEFLECTIONS_36"] = np.nan
+    return two_season_average(df, config.DEFENSE_PARTS)
 
 
 def build_season(df: pd.DataFrame) -> pd.DataFrame:
     """All feature work for ONE season (z-scores never mix seasons)."""
     df = df.copy()
-    raw_cols = ["TS_PCT", "USG_PCT", "AST_PCT", "TOV_PCT",
-                "OREB_PCT", "DREB_PCT", "STL_100", "BLK_100"]
-    for col in raw_cols:
-        df[col] = clip(df[col])
+    floor = minutes_floor(df)
+    df["ABOVE_FLOOR"] = df["TOTAL_MIN"] >= floor
+    df = df[df["TOTAL_MIN"] >= config.MIN_MINUTES_SCORED].copy()
+    ref = df[df["ABOVE_FLOOR"]]
 
-    df["EFFICIENCY"] = clip(efficiency_vs_load(df))
-
-    df["pillar_a"] = z(df["EFFICIENCY"]) + config.USAGE_VOLUME_CREDIT * z(df["USG_PCT"])
-    df["pillar_b"] = z(df["AST_PCT"]) - config.TURNOVER_PENALTY * z(df["TOV_PCT"])
-    df["pillar_c"] = pd.concat(
-        [z(df["OREB_PCT"]), z(df["DREB_PCT"]), z(df["STL_100"]), z(df["BLK_100"])], axis=1
-    ).mean(axis=1)
-    df["PPG_Z"] = z(clip(df["PPG"]))
+    # Pillar A: efficiency for the load, plus volume and self-creation
+    coefs = efficiency_curve(ref)
+    df["EFFICIENCY"] = df["TS_PCT"] - np.polyval(coefs, df["USG_PCT"])
+    ref = df[df["ABOVE_FLOOR"]]
+    sc = Scaler(ref)
+    df["pillar_a"] = (sc.z(df["EFFICIENCY"], "EFFICIENCY")
+                      + config.USAGE_VOLUME_CREDIT * sc.z(df["USG_PCT"], "USG_PCT")
+                      + config.SELF_CREATION_CREDIT * sc.z(df["UAST_SHARE"], "UAST_SHARE").fillna(0))
+    # Pillar B: playmaking and ball security
+    df["pillar_b"] = sc.z(df["AST_PCT"], "AST_PCT") - config.TURNOVER_PENALTY * sc.z(df["TOV_PCT"], "TOV_PCT")
+    # Pillar C: rebounding and box-score defense
+    df["pillar_c"] = pd.concat([sc.z(df[c], c) for c in
+                                ["OREB_PCT", "DREB_PCT", "STL_100", "BLK_100"]], axis=1).mean(axis=1)
+    # Pillar D: tracking, hustle and on/off defense. Average of whatever parts
+    # exist (hustle starts in 2015-16), 0 = league average if none do.
+    parts = [sc.z(df[c], c) for c in config.DEFENSE_PARTS if df[c].notna().any()]
+    df["pillar_d"] = pd.concat(parts, axis=1).mean(axis=1).fillna(0) if parts else 0.0
+    df["PPG_Z"] = sc.z(df["PPG"], "PPG")
     return df
 
 
 def main() -> pd.DataFrame:
     data = pd.read_parquet(config.PROCESSED_DIR / "player_seasons_raw.parquet")
+    defense = pd.read_parquet(config.PROCESSED_DIR / "player_defense_raw.parquet")
+    data = add_defense_parts(data, defense)
+
     out, counts = [], []
     for season, sdf in data.groupby("SEASON", sort=True):
-        floor = minutes_floor(sdf)
-        kept = sdf[sdf["TOTAL_MIN"] >= floor]
-        counts.append((season, round(floor), len(sdf), len(kept)))
-        out.append(build_season(kept))
+        built = build_season(sdf)
+        counts.append((season, round(minutes_floor(sdf)), len(sdf), len(built),
+                       int(built["ABOVE_FLOOR"].sum())))
+        out.append(built)
     features = pd.concat(out, ignore_index=True)
     features.to_parquet(config.PROCESSED_DIR / "player_features.parquet", index=False)
 
-    print(pd.DataFrame(counts, columns=["season", "min_floor", "players", "kept"]).to_string(index=False))
+    print(pd.DataFrame(counts, columns=["season", "min_floor", "players", "scored_100+",
+                                        "above_floor"]).to_string(index=False))
     return features
 
 

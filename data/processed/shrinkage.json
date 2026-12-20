@@ -1,0 +1,26 @@
+{
+  "pillar_a": {
+    "k": 1000,
+    "prior": "role average",
+    "error": 0.7447,
+    "error_no_shrink": 0.9895
+  },
+  "pillar_b": {
+    "k": 500,
+    "prior": "role average",
+    "error": 0.2777,
+    "error_no_shrink": 0.3222
+  },
+  "pillar_c": {
+    "k": 250,
+    "prior": "role average",
+    "error": 0.0751,
+    "error_no_shrink": 0.0804
+  },
+  "pillar_d": {
+    "k": 500,
+    "prior": "role average",
+    "error": 0.1542,
+    "error_no_shrink": 0.2006
+  }
+}

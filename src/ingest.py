@@ -1,61 +1,173 @@
-"""Step 2: download player stats from stats.nba.com and cache them as Parquet.
+"""Download stats from stats.nba.com and cache them as Parquet.
+
+Phase 1 pulled three player tables per season. Phase 2 adds:
+  - scoring:  shot mix (3PA share, paint points share, unassisted makes)
+  - ptdefend: opponent FG% when this player is the closest defender
+  - hustle:   contested shots and deflections (from 2015-16)
+  - team:     each team's net rating, the target for learning weights
+  - onoff:    team defensive rating with each player on vs off the court
+              (one call per team per season, so ~420 calls the first time)
 
 Run:  python -m src.ingest
 """
 import time
 
 import pandas as pd
-from nba_api.stats.endpoints import leaguedashplayerstats
+from nba_api.stats.endpoints import (leaguedashplayerstats, leaguedashptdefend,
+                                     leaguedashteamstats, leaguehustlestatsplayer,
+                                     teamplayeronoffsummary)
+from nba_api.stats.static import teams as static_teams
 
 from src import config
 
 
-def fetch_one(season: str, measure: str, per_mode: str) -> pd.DataFrame:
-    """One API call, retried with a growing wait if it fails."""
+# ---- Calling the API politely -------------------------------------------
+
+def call_with_retry(make_call, what: str) -> pd.DataFrame:
+    """Run one API call, retried with a growing wait if it fails."""
     for attempt in range(1, config.MAX_RETRIES + 1):
         try:
-            resp = leaguedashplayerstats.LeagueDashPlayerStats(
-                season=season,
-                season_type_all_star="Regular Season",
-                measure_type_detailed_defense=measure,
-                per_mode_detailed=per_mode,
-                timeout=config.TIMEOUT,
-            )
-            return resp.get_data_frames()[0]
+            return make_call()
         except Exception as err:  # network errors, timeouts, bad JSON
             wait = 5 * 2 ** (attempt - 1)
-            print(f"  attempt {attempt} failed ({type(err).__name__}: {err}); waiting {wait}s")
+            print(f"  {what}: attempt {attempt} failed ({type(err).__name__}: {err}); waiting {wait}s")
             if attempt == config.MAX_RETRIES:
                 raise
             time.sleep(wait)
 
 
+def needs_download(path, season: str) -> bool:
+    """Past seasons never change: download once. The current season is
+    refreshed when its file is older than REFRESH_HOURS."""
+    if not path.exists():
+        return True
+    if season != config.CURRENT_SEASON:
+        return False
+    age_hours = (time.time() - path.stat().st_mtime) / 3600
+    return age_hours > config.REFRESH_HOURS
+
+
+def save(df: pd.DataFrame, path, what: str, allow_empty: bool = False) -> None:
+    if df.empty and not allow_empty:
+        raise RuntimeError(f"{what} came back empty - stopping.")
+    df.to_parquet(path, index=False)
+    time.sleep(config.SLEEP_BETWEEN_CALLS)
+
+
+# ---- One function per kind of download ----------------------------------
+
+def fetch_player_stats(season: str, measure: str, per_mode: str) -> pd.DataFrame:
+    return call_with_retry(lambda: leaguedashplayerstats.LeagueDashPlayerStats(
+        season=season,
+        season_type_all_star="Regular Season",
+        measure_type_detailed_defense=measure,
+        per_mode_detailed=per_mode,
+        timeout=config.TIMEOUT,
+    ).get_data_frames()[0], f"{season} {measure} {per_mode}")
+
+
+def fetch_ptdefend(season: str) -> pd.DataFrame:
+    return call_with_retry(lambda: leaguedashptdefend.LeagueDashPtDefend(
+        season=season,
+        season_type_all_star="Regular Season",
+        defense_category="Overall",
+        per_mode_simple="Totals",
+        timeout=config.TIMEOUT,
+    ).league_dash_p_tdefend.get_data_frame(), f"{season} ptdefend")
+
+
+def fetch_hustle(season: str) -> pd.DataFrame:
+    return call_with_retry(lambda: leaguehustlestatsplayer.LeagueHustleStatsPlayer(
+        season=season,
+        season_type_all_star="Regular Season",
+        per_mode_time="Totals",
+        timeout=config.TIMEOUT,
+    ).hustle_stats_player.get_data_frame(), f"{season} hustle")
+
+
+def fetch_team(season: str) -> pd.DataFrame:
+    return call_with_retry(lambda: leaguedashteamstats.LeagueDashTeamStats(
+        season=season,
+        season_type_all_star="Regular Season",
+        measure_type_detailed_defense="Advanced",
+        per_mode_detailed="Totals",
+        timeout=config.TIMEOUT,
+    ).league_dash_team_stats.get_data_frame(), f"{season} team")
+
+
+def fetch_onoff(season: str, team_id: int) -> pd.DataFrame:
+    """On and off rows for every player on one team, stacked together."""
+    def call():
+        resp = teamplayeronoffsummary.TeamPlayerOnOffSummary(
+            team_id=team_id,
+            season=season,
+            season_type_all_star="Regular Season",
+            measure_type_detailed_defense="Base",
+            per_mode_detailed="Totals",
+            timeout=config.TIMEOUT,
+        )
+        on = resp.players_on_court_team_player_on_off_summary.get_data_frame()
+        off = resp.players_off_court_team_player_on_off_summary.get_data_frame()
+        return pd.concat([on, off], ignore_index=True)
+    return call_with_retry(call, f"{season} onoff team {team_id}")
+
+
 def download_all() -> None:
-    """Download every season x pull that is not cached yet."""
+    """Download every file that is missing (or stale, for the current season)."""
     config.RAW_DIR.mkdir(parents=True, exist_ok=True)
+    onoff_dir = config.RAW_DIR / "onoff"
+    onoff_dir.mkdir(exist_ok=True)
+    team_ids = [t["id"] for t in static_teams.get_teams()]
+
     for season in config.SEASONS:
         for tag, measure, per_mode in config.PULLS:
             path = config.RAW_DIR / f"{tag}_{season}.parquet"
-            # The current season changes daily, so always refresh it.
-            if path.exists() and season != config.CURRENT_SEASON:
-                continue
-            print(f"Downloading {season} {tag} ...")
-            df = fetch_one(season, measure, per_mode)
-            if df.empty:
-                raise RuntimeError(f"{season} {tag} came back empty - stopping.")
-            df.to_parquet(path, index=False)
-            time.sleep(config.SLEEP_BETWEEN_CALLS)
+            if needs_download(path, season):
+                print(f"Downloading {season} {tag} ...")
+                save(fetch_player_stats(season, measure, per_mode), path, f"{season} {tag}")
 
+        path = config.RAW_DIR / f"ptdefend_{season}.parquet"
+        if needs_download(path, season):
+            print(f"Downloading {season} ptdefend ...")
+            save(fetch_ptdefend(season), path, f"{season} ptdefend")
+
+        path = config.RAW_DIR / f"hustle_{season}.parquet"
+        if season >= config.HUSTLE_FIRST_SEASON and needs_download(path, season):
+            print(f"Downloading {season} hustle ...")
+            hustle = fetch_hustle(season)
+            if hustle.empty:
+                print(f"  (no hustle stats for {season}; defense uses the other parts)")
+            save(hustle, path, f"{season} hustle", allow_empty=True)
+
+        path = config.RAW_DIR / f"team_{season}.parquet"
+        if needs_download(path, season):
+            print(f"Downloading {season} team ...")
+            save(fetch_team(season), path, f"{season} team")
+
+        # One file per team, so an interrupted run picks up where it stopped.
+        todo = [t for t in team_ids
+                if needs_download(onoff_dir / f"onoff_{season}_{t}.parquet", season)]
+        if todo:
+            print(f"Downloading {season} on/off for {len(todo)} teams ...")
+        for team_id in todo:
+            path = onoff_dir / f"onoff_{season}_{team_id}.parquet"
+            save(fetch_onoff(season, team_id), path, f"{season} onoff {team_id}")
+
+
+# ---- Combining the downloads into tidy tables ---------------------------
 
 def combine() -> pd.DataFrame:
-    """Join the three pulls into one row per PLAYER_ID and SEASON."""
+    """Join the player pulls into one row per PLAYER_ID and SEASON."""
     frames = []
     for season in config.SEASONS:
         pg = pd.read_parquet(config.RAW_DIR / f"base_pergame_{season}.parquet")
         p100 = pd.read_parquet(config.RAW_DIR / f"base_per100_{season}.parquet")
         adv = pd.read_parquet(config.RAW_DIR / f"advanced_{season}.parquet")
+        sc = pd.read_parquet(config.RAW_DIR / f"scoring_{season}.parquet")
 
-        pg = pg[["PLAYER_ID", "PLAYER_NAME", "TEAM_ABBREVIATION", "AGE", "GP", "MIN", "PTS"]]
+        # TEAM_ID is the player's LAST team this season; TEAM_COUNT > 1 means traded.
+        pg = pg[["PLAYER_ID", "PLAYER_NAME", "TEAM_ID", "TEAM_ABBREVIATION", "TEAM_COUNT",
+                 "AGE", "GP", "MIN", "PTS", "FGA", "FG3A"]]
         pg = pg.rename(columns={"MIN": "MPG", "PTS": "PPG"})
         p100 = p100[["PLAYER_ID", "STL", "BLK"]].rename(
             columns={"STL": "STL_100", "BLK": "BLK_100"})
@@ -64,11 +176,17 @@ def combine() -> pd.DataFrame:
         # Note: the Advanced table reports MIN per game even when asked for Totals,
         # so total minutes are computed below from the per-game table instead.
         adv = adv[["PLAYER_ID", "TS_PCT", "USG_PCT", "AST_PCT", tov_col,
-                   "OREB_PCT", "DREB_PCT"]]
+                   "OREB_PCT", "DREB_PCT", "REB_PCT"]]
         adv = adv.rename(columns={tov_col: "TOV_PCT"})
+        sc = sc[["PLAYER_ID", "PCT_PTS_PAINT", "PCT_UAST_FGM"]].rename(
+            columns={"PCT_PTS_PAINT": "PAINT_PTS_SHARE", "PCT_UAST_FGM": "UAST_SHARE"})
 
-        df = pg.merge(p100, on="PLAYER_ID", how="inner").merge(adv, on="PLAYER_ID", how="inner")
+        df = (pg.merge(p100, on="PLAYER_ID", how="inner")
+                .merge(adv, on="PLAYER_ID", how="inner")
+                .merge(sc, on="PLAYER_ID", how="left"))
         df["TOTAL_MIN"] = df["MPG"] * df["GP"]
+        # Share of shots that are threes (0 when a player took no shots)
+        df["FG3A_RATE"] = (df["FG3A"] / df["FGA"]).where(df["FGA"] > 0, 0.0)
         df.insert(0, "SEASON", season)
         frames.append(df)
 
@@ -81,13 +199,79 @@ def combine() -> pd.DataFrame:
     return data
 
 
+def combine_defense() -> pd.DataFrame:
+    """One row per player-season with the raw defense numbers (may be missing)."""
+    frames = []
+    for season in config.SEASONS:
+        pt = pd.read_parquet(config.RAW_DIR / f"ptdefend_{season}.parquet")
+        pt = pt.rename(columns={"CLOSE_DEF_PERSON_ID": "PLAYER_ID"})
+        # PCT_PLUSMINUS = opponents' FG% vs this defender minus their usual FG%.
+        # Negative is good defense, so flip the sign: higher DFG_DIFF = better.
+        df = pt[["PLAYER_ID", "D_FGA"]].copy()
+        df["DFG_DIFF"] = -pt["PCT_PLUSMINUS"]
+
+        hustle_path = config.RAW_DIR / f"hustle_{season}.parquet"
+        if hustle_path.exists() and len(pd.read_parquet(hustle_path)):
+            hu = pd.read_parquet(hustle_path)[["PLAYER_ID", "CONTESTED_SHOTS", "DEFLECTIONS"]]
+            df = df.merge(hu, on="PLAYER_ID", how="outer")
+
+        onoff = pd.concat([pd.read_parquet(p) for p in
+                           sorted((config.RAW_DIR / "onoff").glob(f"onoff_{season}_*.parquet"))],
+                          ignore_index=True)
+        df = df.merge(onoff_defense(onoff), on="PLAYER_ID", how="outer")
+        df.insert(0, "SEASON", season)
+        frames.append(df)
+    return pd.concat(frames, ignore_index=True)
+
+
+def onoff_defense(onoff: pd.DataFrame) -> pd.DataFrame:
+    """ONOFF_DEF = team DEF_RATING with the player OFF minus ON the court.
+
+    Positive means the team allowed fewer points with him playing. A traded
+    player has a row per team; those are averaged, weighted by on-court minutes.
+    """
+    on = onoff[onoff["COURT_STATUS"] == "On"]
+    off = onoff[onoff["COURT_STATUS"] == "Off"]
+    keys = ["TEAM_ID", "VS_PLAYER_ID"]
+    m = on[keys + ["MIN", "DEF_RATING"]].merge(
+        off[keys + ["DEF_RATING"]], on=keys, suffixes=("_ON", "_OFF"))
+    m["ONOFF_DEF"] = m["DEF_RATING_OFF"] - m["DEF_RATING_ON"]
+    m["W"] = m["MIN"] * m["ONOFF_DEF"]
+    g = m.groupby("VS_PLAYER_ID")[["W", "MIN"]].sum()
+    out = (g["W"] / g["MIN"]).rename("ONOFF_DEF").reset_index()
+    return out.rename(columns={"VS_PLAYER_ID": "PLAYER_ID"})
+
+
+def combine_teams() -> pd.DataFrame:
+    frames = []
+    for season in config.SEASONS:
+        t = pd.read_parquet(config.RAW_DIR / f"team_{season}.parquet")
+        t = t[["TEAM_ID", "TEAM_NAME", "GP", "NET_RATING"]].copy()
+        t.insert(0, "SEASON", season)
+        frames.append(t)
+    return pd.concat(frames, ignore_index=True)
+
+
 def main() -> pd.DataFrame:
     download_all()
     data = combine()
     config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     data.to_parquet(config.PROCESSED_DIR / "player_seasons_raw.parquet", index=False)
-    print("\nRows per season:")
-    print(data.groupby("SEASON").size().to_string())
+    defense = combine_defense()
+    defense.to_parquet(config.PROCESSED_DIR / "player_defense_raw.parquet", index=False)
+    team = combine_teams()
+    team.to_parquet(config.PROCESSED_DIR / "team_seasons.parquet", index=False)
+
+    print("\nRows per season (players / with tracking defense / teams):")
+    summary = pd.DataFrame({
+        "players": data.groupby("SEASON").size(),
+        "defense": defense.dropna(subset=["DFG_DIFF"]).groupby("SEASON").size(),
+        "hustle": defense.dropna(subset=["CONTESTED_SHOTS"]).groupby("SEASON").size()
+        if "CONTESTED_SHOTS" in defense else 0,
+        "onoff": defense.dropna(subset=["ONOFF_DEF"]).groupby("SEASON").size(),
+        "teams": team.groupby("SEASON").size(),
+    }).fillna(0).astype(int)
+    print(summary.to_string())
     return data
 
 

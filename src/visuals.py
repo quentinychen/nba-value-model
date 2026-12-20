@@ -4,6 +4,8 @@ Run:  python -m src.visuals
 """
 import matplotlib
 matplotlib.use("Agg")  # draw to files, no window needed
+import json
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -47,6 +49,33 @@ def plot_season(df: pd.DataFrame, season: str) -> None:
     print(f"Saved {out}")
 
 
+def plot_weights() -> None:
+    """Phase 1 hand weights next to the weights learned from team results."""
+    if not config.WEIGHTS_FILE.exists():
+        return
+    with open(config.WEIGHTS_FILE) as f:
+        learned = json.load(f)
+    labels = {"pillar_a": "A: scoring efficiency\nfor the load", "pillar_b": "B: playmaking",
+              "pillar_c": "C: rebounds and\nbox-score defense", "pillar_d": "D: tracking and\non/off defense"}
+    x = np.arange(len(config.PILLARS))
+    hand = [config.WEIGHTS.get(p, 0) for p in config.PILLARS]
+    lw = [learned["weights"][p] for p in config.PILLARS]
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.bar(x - 0.2, hand, 0.4, label="Phase 1: set by hand", color="#bbbbbb")
+    ax.bar(x + 0.2, lw, 0.4, label="Phase 2: learned from team results", color="#1f77b4")
+    ax.set_xticks(x, [labels[p] for p in config.PILLARS], fontsize=8)
+    ax.set_ylabel("Share of the value score")
+    v = learned["validation"]
+    ax.set_title("Pillar weights (learned model: leave-one-season-out R\u00b2 "
+                 f"{v['learned weights']['r2']:.2f} on next-season team net rating)", fontsize=9)
+    ax.legend(frameon=False, fontsize=8)
+    fig.tight_layout()
+    out = config.OUTPUT_DIR / "pillar_weights.png"
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    print(f"Saved {out}")
+
+
 def main() -> None:
     values = pd.read_parquet(config.PROCESSED_DIR / "player_values.parquet")
     for season in config.CHART_SEASONS:
@@ -55,6 +84,7 @@ def main() -> None:
             print(f"No data for {season}; skipping chart.")
             continue
         plot_season(sdf, season)
+    plot_weights()
 
 
 if __name__ == "__main__":
