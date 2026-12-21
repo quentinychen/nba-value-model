@@ -4,14 +4,14 @@
   "sims": 10000,
   "strength": {
     "roster_line": {
-      "intercept": -2.908,
-      "slope": 11.91,
-      "r2": 0.617
+      "intercept": -2.921,
+      "slope": 11.977,
+      "r2": 0.618
     },
     "sigma_game": 14.76,
     "home_margin_100": 3.21,
     "sigma_prior": 2.58,
-    "k_games": 32.7,
+    "k_games": 32.9,
     "regular_season_noise_sd": 1.65
   },
   "full_season_sd": 1.38,
@@ -28,14 +28,14 @@
       "accuracy": 0.642
     },
     "roster rating": {
-      "log_loss": 0.6497,
-      "brier": 0.2293,
-      "accuracy": 0.626
+      "log_loss": 0.6494,
+      "brier": 0.2291,
+      "accuracy": 0.624
     },
     "blend (strength)": {
-      "log_loss": 0.6378,
-      "brier": 0.2236,
-      "accuracy": 0.653
+      "log_loss": 0.6377,
+      "brier": 0.2235,
+      "accuracy": 0.655
     },
     "+ star power": {
       "log_loss": 0.6351,
@@ -56,18 +56,18 @@
   "game_model": "+ star power",
   "game_alpha": 10,
   "coefficients": {
-    "HOME": 0.3566,
-    "D_STRENGTH": 0.121,
-    "D_STARS_Z": 0.0912
+    "HOME": 0.3567,
+    "D_STRENGTH": 0.1221,
+    "D_STARS_Z": 0.0901
   },
   "win_chance_examples": {
     "+0 points, at home": 0.588,
     "+3 points, at home": 0.673,
-    "+6 points, at home": 0.747,
-    "+10 points, at home": 0.827,
+    "+6 points, at home": 0.748,
+    "+10 points, at home": 0.829,
     "+3 points, away": 0.502,
-    "+6 points, away": 0.591,
-    "+10 points, away": 0.701
+    "+6 points, away": 0.593,
+    "+10 points, away": 0.703
   },
   "series": {
     "series": 195,
@@ -78,14 +78,14 @@
   },
   "backtest": {
     "seasons": 13,
-    "title_log_loss": 1.698,
+    "title_log_loss": 1.689,
     "title_log_loss_equal_odds": 2.773,
-    "avg_title_chance_of_champion": 0.296,
+    "avg_title_chance_of_champion": 0.297,
     "favourite_won": 7,
     "champion_rank_median": 1.0,
     "all_rounds_brier": 0.1055,
     "all_rounds_brier_equal_odds": 0.1514
   },
   "current_games_played": 27,
-  "agreement_with_phase4": 0.911
+  "agreement_with_phase4": 0.879
 }

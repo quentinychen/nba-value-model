@@ -14,13 +14,13 @@ Each dot is a player with enough minutes. The black line is the value you would 
 - **Wembanyama rises from 9th to 3rd**, because the new defense pillar sees what box scores miss: opponents shoot far worse than usual against him.
 - **T.J. McConnell still ranks 6th on 963 minutes.** His playmaking rate is the best in the league, and shrinkage pulls him toward the primary-creator average, which is itself high. DARKO rates him lower; treat this as a known weak spot.
 
-**Backup centres fixed (mostly).** Phase 1 ranked several low-minute centres in the top 30. With shrinkage, Goga Bitadze drops from 25th to 47th and Jonas Valanciunas from 31st to 73rd. Robert Williams III and Day'Ron Sharpe drop to 39th and 38th. Paul Reed stays 12th, now because of strong tracking defense rather than rebounding alone.
+**Backup centres fixed (mostly).** Phase 1 ranked several low-minute centres in the top 30. With shrinkage, Goga Bitadze drops from 25th to 45th and Jonas Valanciunas from 31st to 70th. Robert Williams III and Day'Ron Sharpe drop to 39th and 37th. Paul Reed stays 12th, now because of strong tracking defense rather than rebounding alone.
 
 **Most underrated among regular rotation players (1,500+ minutes):**
 
-- **Tre Jones (CHI), 14.1 PPG:** efficient scoring and strong playmaking with few turnovers.
 - **Cam Spencer (MEM), 11.1 PPG:** efficient scoring and strong playmaking for a secondary guard.
 - **Neemias Queta (BOS), 10.2 PPG:** efficient finishing, rebounding and above-average tracking defense.
+- **Tre Jones (CHI), 14.1 PPG:** efficient scoring and strong playmaking with few turnovers.
 
 **Most overrated by scoring (above-average scorers):** Toumani Camara, Aaron Nesmith, Jabari Smith Jr., Dillon Brooks and Ace Bailey all score more than their efficiency, playmaking and measured defense support. Camara and Nesmith are also where this model and DARKO disagree most (see Limits).
 
@@ -32,9 +32,9 @@ The 2026-27 leaderboard is in [outputs/](outputs/). About 30 games in, each play
 
 Each dot is a graded player, placed by salary (% of the cap) and **value added**: his value score above a minimum-salary player, times the share of the season he was on the court. The black line is **fair pay** for that much value. Dots left of the line are bargains; dots right of it cost more than they gave.
 
-- **Veterans are paid for the past.** Across 13 completed seasons, veteran contracts cost about 5% of the cap more than their production that season was worth, and only 1 in 5 beat fair pay. Minimum deals beat it 85% of the time.
-- **Rookie deals are a coin flip that pays off big.** Only 55% of rookie-scale players play above replacement level, but 70% of those are bargains. In 2025-26, Amen Thompson, Victor Wembanyama and Stephon Castle were each worth 13 to 16% of the cap more than they were paid.
-- **Best veteran deals in 2025-26:** Ryan Rollins (MIL) gave the value of a 23%-of-cap player for 2.6%. Tre Jones (CHI), Neemias Queta (BOS) and Cam Spencer (MEM) were close behind.
+- **Veterans are paid for the past.** Across 13 completed seasons, veteran contracts cost about 5% of the cap more than their production that season was worth, and only 1 in 5 beat fair pay. Minimum deals beat it 84% of the time.
+- **Rookie deals are a coin flip that pays off big.** Only 55% of rookie-scale players play above replacement level, but 68% of those are bargains. In 2025-26, Amen Thompson, Victor Wembanyama and Stephon Castle were each worth 13 to 16% of the cap more than they were paid.
+- **Best veteran deals in 2025-26:** Ryan Rollins (MIL) gave the value of a 23%-of-cap player for 2.6%. Neemias Queta (BOS), Cam Spencer (MEM) and Kevin Porter Jr. (MIL) were close behind.
 - **Worst deals are mostly injuries.** Jayson Tatum, Anthony Davis and Joel Embiid played well when healthy, but max salaries for 500 to 1,200 minutes can't pay off. Zach LaVine and Khris Middleton are the exceptions: they played most of the season at or below replacement level.
 - **Stars hit a ceiling.** The best players are paid near the max, and the max caps what anyone can earn, so the model can't show how much more than the max a Jokić is worth (see Limits).
 
@@ -51,11 +51,11 @@ Each team-season is described by its **rotation**, the 8 players with the most r
 | Archetype | What it looks like | Examples | Finalists | Made the Finals | Titles |
 |---|---|---|---|---|---|
 | **Two-star core** | Two stars (both about 2 standard deviations above an average team's), elite defense, few minutes for big men | Warriors 2015-18, 2020 Lakers, 2025 Thunder | 13 | 8 | 6 |
-| **Deep two-way** | No standout star, but the deepest bench and strong defense | 2014 Spurs, 2019 Raptors, 2024 Celtics | 18 | 7 | 4 |
-| **One star and shooters** | One star, threes around him, below-average defense and rim protection | LeBron's Cavaliers, 2023 Nuggets, 2026 Knicks | 21 | 11 | 3 |
+| **Deep two-way** | No standout star, but the deepest bench and strong defense | 2014 Spurs, 2019 Raptors, 2024 Celtics | 17 | 7 | 4 |
+| **One star and shooters** | One star, threes around him, below-average defense and rim protection | LeBron's Cavaliers, 2023 Nuggets, 2026 Knicks | 22 | 11 | 3 |
 
 - **Two stars win titles most often:** 6 of 13 two-star finalists won it all, against 7 of the other 39. With this few teams that gap is suggestive, not proven (Fisher's exact test, p = 0.06).
-- **Stars, not depth, separate the Finals teams from the conference finals losers.** Teams that reached the Finals had a best player 1.26 standard deviations above an average team's, against 0.68 for teams that lost a round earlier. Their depth was about the same (0.43 vs 0.36).
+- **Stars, not depth, separate the Finals teams from the conference finals losers.** Teams that reached the Finals had a best player 1.25 standard deviations above an average team's, against 0.68 for teams that lost a round earlier. Their depth was about the same (0.45 vs 0.33).
 - **The types blur into each other.** The silhouette score is 0.19 (under 0.25 means weak groups), so these are three corners of a continuum rather than clean boxes. They are stable, though: re-clustering random 80% samples puts the same teams together 91% of the time.
 
 **Does roster build predict a deep run?** A logistic regression of "reached the conference finals" was trained on all seasons but one and tested on the season it never saw, for every season. It has to beat the team's plain regular-season net rating:
@@ -64,14 +64,14 @@ Each team-season is described by its **rotation**, the 8 players with the most r
 |---|---|---|---|
 | Base rate, no model | 0.393 | 0.50 | 0.5 |
 | Net rating only | 0.264 | 0.889 | 2.15 |
-| Roster build only | 0.299 | 0.832 | 1.69 |
-| Net rating + roster build | **0.256** | **0.894** | 2.00 |
+| Roster build only | 0.299 | 0.832 | 1.77 |
+| Net rating + roster build | **0.254** | **0.895** | 1.92 |
 
 Roster build alone does far better than chance, but net rating does better still, and adding roster build to net rating improves the probabilities only slightly. Of the roster features, only the best player's score (and, negatively, minutes to big men) adds much once net rating is known. **So the archetypes mostly describe contenders rather than predict them:** good regular-season teams make deep runs, and the best player is the one part of roster build that adds to that.
 
 ![Contender chances, 2026-27 so far](outputs/contenders_2026-27.png)
 
-**This season so far:** San Antonio (72%), Boston (66%) and the Lakers (57%) have the best chance of reaching the conference finals, then Houston (40%). San Antonio and the Lakers are closest to the two-star core. These numbers move as the season goes on, and a star who has missed games (Anthony Edwards so far) drops out of his team's rotation. The full table is in [outputs/contenders_2026-27.csv](outputs/contenders_2026-27.csv) and every finalist's archetype is in [outputs/finalist_archetypes.csv](outputs/finalist_archetypes.csv).
+**This season so far:** San Antonio (72%), Boston (68%) and the Lakers (56%) have the best chance of reaching the conference finals, then Houston (40%). San Antonio and the Lakers are closest to the two-star core. These numbers move as the season goes on, and a star who has missed games (Anthony Edwards so far) drops out of his team's rotation. The full table is in [outputs/contenders_2026-27.csv](outputs/contenders_2026-27.csv) and every finalist's archetype is in [outputs/finalist_archetypes.csv](outputs/finalist_archetypes.csv).
 
 ## Improve or decline next season (phase 5)
 
@@ -88,18 +88,18 @@ For every player who was a regular two seasons in a row, the model asks how much
 
 | Predicting next season's change in value, unseen seasons | Error (RMSE) | Change explained (R²) | Spotting risers (AUC) | Spotting fallers (AUC) | Of its 25 top risers each season, share that rose 0.5+ | Of its 25 top fallers, share that fell 0.5+ |
 |---|---|---|---|---|---|---|
-| No change | 0.624 | 0 | 0.50 | 0.50 | 22% (chance) | 22% (chance) |
-| Regression to the mean | 0.596 | 0.09 | 0.66 | 0.65 | 41% | 28% |
-| Age curve + regression to the mean | 0.572 | 0.16 | 0.70 | 0.69 | 40% | 41% |
-| **Full model** (gradient boosting) | **0.559** | **0.20** | **0.73** | **0.70** | **45%** | **43%** |
+| No change | 0.622 | 0 | 0.50 | 0.50 | 22% (chance) | 22% (chance) |
+| Regression to the mean | 0.595 | 0.09 | 0.65 | 0.65 | 40% | 28% |
+| Age curve + regression to the mean | 0.570 | 0.16 | 0.70 | 0.69 | 38% | 42% |
+| **Full model** (gradient boosting) | **0.558** | **0.20** | **0.73** | **0.71** | **44%** | **44%** |
 
 ![Model comparison](outputs/trajectory_models.png)
 
-The full model beats every simple rule on every measure, but most of what it knows is already in the age curve and regression to the mean: it explains 20% of the change, against 16% for those two rules alone. **About 80% of next season's change can't be predicted from this season's numbers**: injuries, trades, new roles and plain luck. Its predictions are well calibrated, though: the fifth of players it rates most likely to rise gained 0.40 on average (it predicted 0.42), and the fifth it rates most likely to fall lost 0.39 (it predicted 0.41).
+The full model beats every simple rule on every measure, but most of what it knows is already in the age curve and regression to the mean: it explains 20% of the change, against 16% for those two rules alone. **About 80% of next season's change can't be predicted from this season's numbers**: injuries, trades, new roles and plain luck. Its predictions are well calibrated, though: the fifth of players it rates most likely to rise gained 0.39 on average (it predicted 0.42), and the fifth it rates most likely to fall lost 0.39 (it predicted 0.40).
 
-**Live check on this season.** Projections for 2026-27 made only from 2025-26 data, compared with 2026-27 so far: the rank correlation is 0.21 over 283 players, and 19 of the 25 projected fallers are down so far (11 of the 25 risers are up). This season's scores are still half blended with last season's, which pulls every change toward zero, so this is an early read.
+**Live check on this season.** Projections for 2026-27 made only from 2025-26 data, compared with 2026-27 so far: the rank correlation is 0.21 over 283 players, and 19 of the 25 projected fallers are down so far (10 of the 25 risers are up). This season's scores are still half blended with last season's, which pulls every change toward zero, so this is an early read.
 
-**Next season (2027-28), from 2026-27 so far.** Among players at or above average now, the most likely risers are this year's and last year's young lottery picks: Darius Acuff Jr., Derik Queen, Anthony Black, Darryn Peterson, Mikel Brown Jr., VJ Edgecombe and Cooper Flagg (Flagg already rates 2.2 and is still projected to rise). The most likely fallers are older players coming off strong seasons: Stephen Curry (38, a 76% chance of dropping 0.5 or more), Brook Lopez, Jrue Holiday, Paul George, Alex Caruso and Derrick White, plus Cam Spencer, whose 2025-26 breakout the model expects to partly fade. These projections use a third of a season and will firm up as 2026-27 goes on.
+**Next season (2027-28), from 2026-27 so far.** Among players at or above average now, the most likely risers are this year's and last year's young lottery picks: Mikel Brown Jr., Derik Queen, Keaton Wagler, Darryn Peterson, Darius Acuff Jr., VJ Edgecombe and Cooper Flagg (Flagg already rates 2.2 and is still projected to rise). The most likely fallers are older players coming off strong seasons: Stephen Curry (38, an 80% chance of dropping 0.5 or more), Brook Lopez, Jrue Holiday, Paul George, Alex Caruso and Derrick White, plus Cam Spencer, whose 2025-26 breakout the model expects to partly fade. These projections use a third of a season and will firm up as 2026-27 goes on.
 
 Below-average players are projected to rise most of all (Tyus Jones, Sion James, Herbert Jones). That's mostly regression to the mean: a weak season is partly bad luck, and a player who keeps a rotation spot usually bounces back. The model can't see who loses his spot, though (see Limits). Every regular's projection, with a chance of improving and of declining by 0.5+, is in [outputs/projections_2027-28.csv](outputs/projections_2027-28.csv); the 2026-27 projections from last season are in [outputs/projections_2026-27.csv](outputs/projections_2026-27.csv), and every back-tested prediction is in [outputs/trajectory_backtest.csv](outputs/trajectory_backtest.csv).
 
@@ -117,7 +117,7 @@ The simulator plays out the rest of the 2026-27 regular season, the play-in and 
 |---|---|---|
 | Coin flip | 0.693 | 50% |
 | Home court only | 0.677 | 59% |
-| Roster rating + home court | 0.650 | 63% |
+| Roster rating + home court | 0.649 | 62% |
 | Net rating + home court | 0.641 | 64% |
 | **Blend + home court** | **0.638** | **65%** |
 | Blend + home court + **star power** (phase 4's best two players) | **0.635** (chosen) | 64% |
@@ -131,11 +131,11 @@ The blend beats either measurement alone. Of phase 4's roster-build features, on
 
 - The real champion was the pre-playoff favourite in **7 of 13** seasons and got an average title chance of **30%**, against 6% if all 16 teams were equal.
 - The misses were the famous upsets: 2015-16 Cleveland (7%, behind the 73-win Warriors), 2018-19 Toronto (9%), 2019-20 Lakers (9%, bubble) and 2025-26 New York (1%).
-- The chances are honest: when the simulator gave a team a 20% chance of reaching a round, it happened about 22% of the time, and the same holds in most ranges (left chart below). The weakest range is 50-70%: those teams made it 47% of the time, so the simulator is a little too sure of its mid-sized favourites.
+- The chances are honest: when the simulator gave a team a 20% chance of reaching a round, it happened about 23% of the time, and the same holds in most ranges (left chart below). The weakest range is 50-70%: those teams made it 48% of the time, so the simulator is a little too sure of its mid-sized favourites.
 
 ![Backtest of the simulator](outputs/playoff_backtest.png)
 
-**This season, after about 27 games.** San Antonio is the favourite at **36%** (23-6, the best net rating, Wembanyama), then Boston 18%, the Lakers 10%, Detroit 9% and Houston 7%. Detroit is ahead of better Western teams because the East is weaker: it reaches the conference finals in 47% of runs. Two teams show what the roster rating adds. Minnesota is 20-9 with a +7.3 net rating, but its rotation rates as an average team, so the simulator treats much of its start as luck (1% title). Denver is 14-12 with a negative net rating, but its roster rates +5.3 (Jokić), so it's expected to play better from here (2%). The simulator's conference-finals chances rank teams almost the same way as phase 4's model (rank correlation 0.91). Every team's chances of the top 6, the playoffs and each round are in [outputs/title_odds_2026-27.csv](outputs/title_odds_2026-27.csv), and every back-tested bracket is in [outputs/playoff_backtest.csv](outputs/playoff_backtest.csv).
+**This season, after about 27 games.** San Antonio is the favourite at **35%** (23-6, the best net rating, Wembanyama), then Boston 19%, the Lakers 10%, Detroit 9% and Houston 7%. Detroit is ahead of better Western teams because the East is weaker: it reaches the conference finals in 47% of runs. Two teams show what the roster rating adds. Minnesota is 20-9 with a +7.3 net rating, but its rotation rates as an average team, so the simulator treats much of its start as luck (1% title). Denver is 14-12 with a negative net rating, but its roster rates +5.4 (Jokić), so it's expected to play better from here (2%). The simulator's conference-finals chances rank teams almost the same way as phase 4's model (rank correlation 0.88). Every team's chances of the top 6, the playoffs and each round are in [outputs/title_odds_2026-27.csv](outputs/title_odds_2026-27.csv), and every back-tested bracket is in [outputs/playoff_backtest.csv](outputs/playoff_backtest.csv).
 
 ## How well it works
 
@@ -143,9 +143,9 @@ The blend beats either measurement alone. Of phase 4's roster-build features, on
 
 | Predicting team net rating | Error (RMSE) | R² |
 |---|---|---|
-| Phase 2 learned weights | 3.60 | 0.47 |
+| Phase 2 learned weights | 3.59 | 0.47 |
 | Equal weights | 3.61 | 0.47 |
-| Phase 1 hand weights (40/30/30) | 3.74 | 0.43 |
+| Phase 1 hand weights (40/30/30) | 3.73 | 0.43 |
 | Last season's net rating | 4.49 | 0.18 |
 
 The player-based scores beat last season's team result by a wide margin. The learned weights beat the phase 1 weights, but only tie equal weights. The bigger lesson is in the weights themselves (chart below): rebounding and box-score defense matter much less than phase 1 assumed, and tracking defense matters about as much as scoring.
@@ -156,13 +156,13 @@ The player-based scores beat last season's team result by a wide margin. The lea
 
 | Season | Points per game | Phase 1 | Phase 2 |
 |---|---|---|---|
-| 2021-22 | 0.42 | 0.51 | 0.51 |
-| 2022-23 | 0.48 | 0.58 | 0.59 |
+| 2021-22 | 0.42 | 0.51 | 0.50 |
+| 2022-23 | 0.47 | 0.57 | 0.60 |
 | 2023-24 | 0.48 | 0.56 | 0.57 |
 | 2024-25 | 0.45 | 0.54 | 0.57 |
 | 2025-26 | 0.44 | 0.45 | 0.49 |
 
-Phase 2 agrees with DARKO more than phase 1 in every season checked, and both beat points per game.
+Phase 2 agrees with DARKO more than phase 1 in four of the five seasons checked (in 2021-22 the two are within 0.01), and both beat points per game.
 
 ## How to run
 
@@ -210,12 +210,12 @@ python -m src.score_player examples/my_players.csv --season 2025-26
 
 ```
   PLAYER_NAME  SEASON            ROLE  TOTAL_MIN  VALUE  RANK_AMONG_REGULARS  REGULARS  PERCENTILE  RESIDUAL      LABEL  pillar_a  pillar_b  pillar_c  pillar_d NOTE
-Scoring guard 2025-26 Primary creator       2400   1.63                   25       379       93.67      0.23                 1.31      1.33     -0.53     -0.08
- 3-and-D wing 2025-26 Spot-up shooter       2100   0.05                  167       379       56.20      0.11                -0.06     -0.44      0.00      0.59
-Backup centre 2025-26         Rim big        650   0.64                  101       379       73.61      1.09 Underrated      0.96     -1.27      1.38      0.70
+Scoring guard 2025-26 Primary creator       2400   1.62                   24       379       93.93      0.21                 1.31      1.33     -0.53     -0.08
+ 3-and-D wing 2025-26 Spot-up shooter       2100   0.04                  166       379       56.46      0.10                -0.07     -0.43      0.00      0.59
+Backup centre 2025-26         Rim big        650   0.65                  102       379       73.35      1.09 Underrated      0.97     -1.28      1.38      0.70
 ```
 
-The table is also saved to `outputs/my_players_scored.csv` (ignored by Git). The same three players measured against 2016-17 (`--season 2016-17`) rank 17th, 66th and 64th, because each season is its own ruler: the same shooting stands out more against 2016-17's league, which shot worse (54.7% true shooting among regulars, against 57.9% in 2025-26).
+The table is also saved to `outputs/my_players_scored.csv` (ignored by Git). The same three players measured against 2016-17 (`--season 2016-17`) rank 17th, 67th and 64th, because each season is its own ruler: the same shooting stands out more against 2016-17's league, which shot worse (54.7% true shooting among regulars, against 57.9% in 2025-26).
 
 **Inputs.** Rates are fractions (61.5% is `0.615`), except `TOV_PCT`, which is turnovers per 100 plays (`11.0`). The script stops with a message if a column is missing or a rate looks like a percentage. Every number is on [nba.com/stats](https://www.nba.com/stats/players) for real NBA players.
 
@@ -254,7 +254,7 @@ print(out[["PLAYER_NAME", "VALUE", "RANK_AMONG_REGULARS", "pillar_a"]].round(2).
 ```
        PLAYER_NAME  VALUE  RANK_AMONG_REGULARS  pillar_a
     Toumani Camara  -1.24                  348     -0.48
-Camara, +3 pts TS%  -0.90                  300     -0.03
+Camara, +3 pts TS%  -0.90                  302     -0.03
 ```
 
 Fed a real player's own row from a completed season, `score_players` returns exactly his leaderboard value and rank (checked on every regular in 2013-14, 2016-17 and 2025-26).
@@ -312,7 +312,7 @@ Every score is relative to its own season, so compare ranks or percentiles acros
    - **D, tracking and on/off defense:** opponents' FG% against him vs their usual FG%, contests and deflections per 36 minutes, and the team's defensive rating with him off vs on. Each part is averaged over two seasons because one season is mostly noise.
 5. **Role clusters:** K-Means on usage, assist %, three-point rate, rebound % and paint scoring share groups players into six roles: primary creator, frontcourt hub, secondary guard, spot-up shooter, versatile forward and rim big.
 6. **Shrinkage:** each pillar is blended with its role's average as `(minutes × own + k × role average) / (minutes + k)`. The strength k is chosen per pillar as the value that best predicts the same players' scores the next season: 1,000 minutes for scoring efficiency, 500 for playmaking and defense, 250 for rebounding. The in-progress season is blended with each player's previous season instead.
-7. **Learned weights:** ridge regression of next-season team net rating on minutes-weighted roster averages of the four pillars, validated by leaving one season out. Result: A 32%, B 27%, C 9%, D 32%.
+7. **Learned weights:** ridge regression of next-season team net rating on minutes-weighted roster averages of the four pillars, validated by leaving one season out. Result: A 32%, B 28%, C 9%, D 31%.
 8. **Value and hype check:** the weighted sum is re-scaled to a z-score within season. A line of value on points per game gives each player's expected value from scoring; the residual drives the labels (*Underrated* at +1 or more, *Overrated* at -1 or less for above-average scorers, *All-NBA tier* at value 2 or more).
 
 9. **Contract value (phase 3):**
@@ -330,7 +330,7 @@ Every score is relative to its own season, so compare ranks or percentiles acros
    - **Test:** logistic regression of reaching the conference finals, left out one season at a time. The penalty strength is chosen inside each training set by another leave-one-season-out loop (nested cross-validation), so the test season never helps choose anything. This season's chances come from whichever model did better on unseen seasons.
 
 11. **Improve or decline (phase 5):**
-   - **Pairs:** every player who was above the minutes floor in season t and in season t+1 (3,475 pairs). The target is the change in value score. Value scores for every season use the same ruler as the leaderboards.
+   - **Pairs:** every player who was above the minutes floor in season t and in season t+1 (3,458 pairs). The target is the change in value score. Value scores for every season use the same ruler as the leaderboards.
    - **Inputs, all known at the end of season t:** age, years since the draft and draft pick (from `DraftHistory`; undrafted players count from their first season in the data), value score, last season's value and the trend between them, **raw gap** (the value score from unshrunk pillars minus the shrunk one: how hard shrinkage pulled), minutes per game, share of games played, the four pillars, usage %, true shooting %, assist %, rebound %, three-point rate and role.
    - **Models:** no change; regression to the mean (change = a + b × value); age curve (a spline in age, value and last season's trend, ridge regression); and the full model, `HistGradientBoostingRegressor` with settings fixed in [src/config.py](src/config.py) before testing.
    - **Test:** leave one target season out, as in phases 2 and 4. Inputs ranked by permutation importance (how much worse the full model gets on unseen seasons when one input is shuffled).

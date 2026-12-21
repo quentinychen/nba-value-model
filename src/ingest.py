@@ -270,6 +270,7 @@ def combine_defense() -> pd.DataFrame:
         # Negative is good defense, so flip the sign: higher DFG_DIFF = better.
         df = pt[["PLAYER_ID", "D_FGA"]].copy()
         df["DFG_DIFF"] = -pt["PCT_PLUSMINUS"]
+        df = one_row_per_player(df)
 
         hustle_path = config.RAW_DIR / f"hustle_{season}.parquet"
         if hustle_path.exists() and len(pd.read_parquet(hustle_path)):
@@ -282,7 +283,24 @@ def combine_defense() -> pd.DataFrame:
         df = df.merge(onoff_defense(onoff), on="PLAYER_ID", how="outer")
         df.insert(0, "SEASON", season)
         frames.append(df)
-    return pd.concat(frames, ignore_index=True)
+    out = pd.concat(frames, ignore_index=True)
+    dupes = out.duplicated(["PLAYER_ID", "SEASON"]).sum()
+    if dupes:
+        raise RuntimeError(f"{dupes} duplicate PLAYER_ID/SEASON defense rows - check the joins.")
+    return out
+
+
+def one_row_per_player(df: pd.DataFrame) -> pd.DataFrame:
+    """The tracking-defense table lists a few traded players once per team.
+    Combine them: shots defended add up, and DFG_DIFF is averaged weighted by
+    shots defended. Without this, those players appeared twice downstream."""
+    dup = df["PLAYER_ID"].duplicated(keep=False)
+    if not dup.any():
+        return df
+    d = df[dup].assign(W=df["DFG_DIFF"] * df["D_FGA"])
+    g = d.groupby("PLAYER_ID", as_index=False)[["D_FGA", "W"]].sum()
+    g["DFG_DIFF"] = (g["W"] / g["D_FGA"]).where(g["D_FGA"] > 0)
+    return pd.concat([df[~dup], g[["PLAYER_ID", "D_FGA", "DFG_DIFF"]]], ignore_index=True)
 
 
 def onoff_defense(onoff: pd.DataFrame) -> pd.DataFrame:
