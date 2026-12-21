@@ -302,51 +302,30 @@ Every score is relative to its own season, so compare ranks or percentiles acros
 
 ## Method
 
-1. **Data:** for each season, four versions of `LeagueDashPlayerStats` (per game, per 100 possessions, Advanced and Scoring), plus tracking defense (`LeagueDashPtDefend`), hustle stats (`LeagueHustleStatsPlayer`, from 2015-16), on/off splits (`TeamPlayerOnOffSummary`) and team net rating (`LeagueDashTeamStats`).
-2. **Who gets scored:** everyone with 100+ minutes is scored, so the team model sees bench players. Leaderboards show players above 500 minutes, scaled down by games played for 2019-20, 2020-21 and the current season.
-3. **Outliers and eras:** each stat is clipped at its 1st and 99th percentile and z-scored within a season, using that season's regulars as the reference.
-4. **Four pillars:**
-   - **A, efficiency for the load:** how far true shooting % sits above a minutes-weighted curve of TS% on usage %, plus half-weight credit for usage and quarter-weight credit for unassisted makes (self-creation).
-   - **B, playmaking:** assist % minus half-weight turnover %.
-   - **C, rebounding and box-score defense:** offensive and defensive rebound %, steals and blocks per 100 possessions.
-   - **D, tracking and on/off defense:** opponents' FG% against him vs their usual FG%, contests and deflections per 36 minutes, and the team's defensive rating with him off vs on. Each part is averaged over two seasons because one season is mostly noise.
-5. **Role clusters:** K-Means on usage, assist %, three-point rate, rebound % and paint scoring share groups players into six roles: primary creator, frontcourt hub, secondary guard, spot-up shooter, versatile forward and rim big.
-6. **Shrinkage:** each pillar is blended with its role's average as `(minutes × own + k × role average) / (minutes + k)`. The strength k is chosen per pillar as the value that best predicts the same players' scores the next season: 1,000 minutes for scoring efficiency, 500 for playmaking and defense, 250 for rebounding. The in-progress season is blended with each player's previous season instead.
-7. **Learned weights:** ridge regression of next-season team net rating on minutes-weighted roster averages of the four pillars, validated by leaving one season out. Result: A 32%, B 28%, C 9%, D 31%.
-8. **Value and hype check:** the weighted sum is re-scaled to a z-score within season. A line of value on points per game gives each player's expected value from scoring; the residual drives the labels (*Underrated* at +1 or more, *Overrated* at -1 or less for above-average scorers, *All-NBA tier* at value 2 or more).
+A short tour of how each part works. The code in [src/](src/) has the full detail.
 
-9. **Contract value (phase 3):**
-   - **Salary** is each player's cap hit as a share of that season's salary cap, so a 2014 salary and a 2026 salary compare.
-   - **Contract tags:** *rookie scale* is a first-round pick's first four seasons (from the NBA's draft history; it agrees with Spotrac's own labels on 98% of player-seasons). *Minimum* is a cap hit at or below the two-year minimum salary, which is what every one-year veteran minimum deal counts against the cap. *Two-way* comes from the source's labels. Everything else is *veteran*.
-   - **Value added** = (value score − replacement level) × minutes ÷ (games × 48). Replacement level is the median value of minimum-salary players that season, about −0.4: what any team can sign at any time for the least money.
-   - **Market curve:** isotonic regression (the best-fitting curve that only goes up) of salary on value added, fit on veteran and minimum contracts from completed seasons. Rookie-scale pay is set by draft slot, so it's left out. Held out one season at a time, it explains 38% of pay differences; the value score alone, ignoring minutes, explains 31%.
-   - **Fair pay** is that curve with its bottom moved to the minimum salary, because the market pays even replacement-level veterans about 6% of the cap for past seasons. The top stays where the market pays its best players. **Surplus** = fair pay − actual salary.
+**1. Grading players.** Every player-season starts from public NBA stats: box score, advanced, shot-type, tracking defense, hustle and on/off numbers. Each stat is compared only with that season's regulars, so a 2014 player is judged against the 2014 league, and extreme values are capped so one outlier can't dominate. The stats are grouped into four pillars:
 
-10. **Championship archetypes (phase 4):**
-   - **Playoff results:** `LeagueGameLog` with season type Playoffs, one call per completed season. A playoff game id holds the round (`0042400315` is round 3, the conference finals), so each team's furthest round and the champion come straight from the game list.
-   - **Rotation:** each team's 8 players with the most regular-season minutes for that team, from the on/off files (so a traded player counts only for the minutes he played with each team). Regular season, not playoffs, so every team, including this season's, is described the same way with nothing known only afterwards.
-   - **Team features:** best and second-best player's value score, average value of the 6th to 8th best, and minutes-weighted three-point rate, blocks per 100 and defense pillar, plus the minutes share of rim bigs and frontcourt hubs. Each is z-scored within the season across all 30 teams.
-   - **Archetypes:** K-Means (k = 3) on the conference finalists, named after looking at the centres.
-   - **Test:** logistic regression of reaching the conference finals, left out one season at a time. The penalty strength is chosen inside each training set by another leave-one-season-out loop (nested cross-validation), so the test season never helps choose anything. This season's chances come from whichever model did better on unseen seasons.
+- **Scoring efficiency for the load:** shooting efficiency relative to how much of the offense a player carries, with credit for creating his own shots.
+- **Playmaking:** creating shots for teammates without turning the ball over.
+- **Rebounding and box-score defense:** rebounds, steals and blocks.
+- **Tracking and on/off defense:** how opponents shoot against him and how the team defends with him on the floor, averaged over two seasons because one season of defensive data is noisy.
 
-11. **Improve or decline (phase 5):**
-   - **Pairs:** every player who was above the minutes floor in season t and in season t+1 (3,458 pairs). The target is the change in value score. Value scores for every season use the same ruler as the leaderboards.
-   - **Inputs, all known at the end of season t:** age, years since the draft and draft pick (from `DraftHistory`; undrafted players count from their first season in the data), value score, last season's value and the trend between them, **raw gap** (the value score from unshrunk pillars minus the shrunk one: how hard shrinkage pulled), minutes per game, share of games played, the four pillars, usage %, true shooting %, assist %, rebound %, three-point rate and role.
-   - **Models:** no change; regression to the mean (change = a + b × value); age curve (a spline in age, value and last season's trend, ridge regression); and the full model, `HistGradientBoostingRegressor` with settings fixed in [src/config.py](src/config.py) before testing.
-   - **Test:** leave one target season out, as in phases 2 and 4. Inputs ranked by permutation importance (how much worse the full model gets on unseen seasons when one input is shuffled).
-   - **Chances:** a player's chance of improving by 0.5+ = the share of the model's own out-of-sample misses that, added to his prediction, land at +0.5 or more. This uses the real spread of misses instead of assuming a bell curve.
-   - **Projections:** the model with the lowest unseen-season error (the full model) is trained on every pair before the projected season. 2026-27 is projected from 2025-26 (a check), and 2027-28 from 2026-27 so far.
+**2. Handling small samples.** Players are grouped into six playing styles (primary creator, frontcourt hub, secondary guard, spot-up shooter, versatile forward, rim big) by how they play, not how well. A player with few minutes is pulled toward the typical player of his style, and the pull fades as his minutes grow. How hard to pull was chosen by what best predicts the same players next season. Early in a season, players are pulled toward their own last season instead.
 
-12. **Playoff simulator (phase 6):**
-   - **Games:** every playoff game since 2013-14 from the phase 4 game logs, one row per game from the home team's side. Margins are converted to points per 100 possessions (possessions ≈ FGA + 0.44 × FTA − offensive rebounds + turnovers). The 2019-20 bubble games count as neutral-court games.
-   - **Roster rating:** the minutes-weighted average value score of each team's top 8 (phase 4's rotation), turned into net rating points by a straight line fit on completed seasons.
-   - **Strength:** `(games × net rating + k × roster rating) / (games + k)`, with k = σ²(one game) / σ²(true strength around the roster rating). σ(one game) is the spread of playoff game margins around what the two teams' net ratings expected. σ(true strength) is the spread of net rating around the roster rating, minus the part that is a season's own game-to-game luck. The same two numbers give how unsure each strength still is.
-   - **Game model:** logistic regression without an intercept on home court (1, or 0 in the bubble) and the strength gap, plus phase 4 roster-build gaps when they help. Penalty strengths are chosen inside each training set (nested cross-validation), as in phase 4; the input set with the lowest unseen-season log loss is kept.
-   - **Series:** a best-of-7 is simulated by playing all 7 games, which picks the same winner as stopping at 4 wins. The exact chance (used to score real series) adds up the binomial chances of winning h of 4 home games and a of 3 away games with h + a ≥ 4.
-   - **This season:** each simulation draws every team's true strength around its blended strength, with only the uncertainty beyond a full season's (the game model was fit on full-season strengths, which already carry that much error). The remaining games are won with probability 0.5 + 0.029 × strength (fit on past seasons), seeds 1-6 go straight in, seeds 7-10 play the play-in, and the bracket runs 1-8, 4-5, 3-6, 2-7 in each conference. Home court always goes to the better record.
-   - **Backtest:** each past season's real round-1 bracket (rebuilt from game ids by following the teams that advanced), simulated with a game model that left that season out.
+**3. Weighting the pillars.** The weights aren't set by hand. They are learned from winning: which pillars, measured last season, best predict how good a team is this season. Team results are used only to learn the weights, never as an input to any player's score.
 
-Team net rating is never a player input: it's only the target for learning the weights, one season ahead, so team quality can't leak into a player's score. All settings live in [src/config.py](src/config.py).
+**4. The value score and hype check.** The weighted pillars become one value score per season, where 0 is an average regular and 2 or more is All-NBA level. Comparing that score with what a player's points per game would suggest flags players as underrated or overrated by scoring.
+
+**5. Contract value.** Each salary is taken as a share of that season's cap, so seasons compare. A player's value added is how far he played above a freely available minimum-salary player, scaled by how much he played. A market curve learned from real veteran and minimum contracts turns value added into fair pay. Surplus is fair pay minus what he was paid.
+
+**6. Championship archetypes.** Each team is described by its main rotation: its two best players, its depth, its shooting, rim protection, defense and size. Conference finalists since 2013-14 are grouped into three types. A separate test checks whether roster build predicts deep playoff runs better than a team's net rating alone.
+
+**7. Improve or decline.** A model learns how players' value scores changed from one season to the next, using only what was known at the end of the first season: age, career stage, draft position, current level and trend, role and playing style. It is compared with simpler rules (no change, regression to the mean, an age curve), and each player's projection comes with a chance of rising or falling by a meaningful amount.
+
+**8. Playoff simulator.** Team strength blends a team's results so far with the quality of its roster, trusting results more as games pile up. A game model, learned from past playoff games, turns two teams' strengths and home court into a win chance. The rest of the season, the play-in and every series are then played out 10,000 times.
+
+**How it's tested.** Every model is judged the same way: trained on all seasons but one, then scored on the season it never saw, repeated for every season. Settings are fixed before testing, so no result is tuned to the seasons it is scored on. All settings live in [src/config.py](src/config.py).
 
 ## Data sources
 
