@@ -21,18 +21,20 @@ from sklearn.metrics import silhouette_score
 from src import config
 
 
+def style_z(df: pd.DataFrame, ref: pd.DataFrame) -> pd.DataFrame:
+    """z-scores of the style numbers (clipped) against `ref`, one season's regulars."""
+    cols = {}
+    for c in config.ROLE_FEATURES:
+        lo, hi = ref[c].quantile([config.CLIP_LOW, config.CLIP_HIGH])
+        r = ref[c].clip(lo, hi)
+        cols[c] = ((df[c].clip(lo, hi) - r.mean()) / r.std(ddof=0)).fillna(0)
+    return pd.DataFrame(cols, index=df.index)
+
+
 def style_matrix(df: pd.DataFrame) -> pd.DataFrame:
     """Within-season z-scores of the style numbers (clipped), so a 2014 and a
     2026 player are compared to their own league. Reference = regulars."""
-    out = []
-    for _, s in df.groupby("SEASON"):
-        ref = s[s["ABOVE_FLOOR"]]
-        cols = {}
-        for c in config.ROLE_FEATURES:
-            lo, hi = ref[c].quantile([config.CLIP_LOW, config.CLIP_HIGH])
-            r = ref[c].clip(lo, hi)
-            cols[c] = ((s[c].clip(lo, hi) - r.mean()) / r.std(ddof=0)).fillna(0)
-        out.append(pd.DataFrame(cols, index=s.index))
+    out = [style_z(s, s[s["ABOVE_FLOOR"]]) for _, s in df.groupby("SEASON")]
     return pd.concat(out).loc[df.index]
 
 
@@ -49,6 +51,16 @@ def name_clusters(centroids: np.ndarray) -> dict:
     return {int(r): names[c] for r, c in zip(rows, cols)}
 
 
+def fit_roles(feats: pd.DataFrame, X: pd.DataFrame = None):
+    """K-Means on the regulars, pooled over all seasons, and a name per cluster.
+    Same data and seed give the same clusters, so src/score_player.py can
+    refit it instead of saving the model."""
+    X = style_matrix(feats) if X is None else X
+    km = KMeans(n_clusters=config.N_ROLES, n_init=20, random_state=config.RANDOM_STATE)
+    km.fit(X[feats["ABOVE_FLOOR"].values])
+    return km, name_clusters(km.cluster_centers_)
+
+
 def main() -> pd.DataFrame:
     feats = pd.read_parquet(config.PROCESSED_DIR / "player_features.parquet")
     X = style_matrix(feats)
@@ -62,9 +74,7 @@ def main() -> pd.DataFrame:
         km = KMeans(n_clusters=k, n_init=10, random_state=config.RANDOM_STATE).fit(X[fit_rows])
         print(f"  k={k}: {silhouette_score(sample, km.predict(sample)):.3f}")
 
-    km = KMeans(n_clusters=config.N_ROLES, n_init=20, random_state=config.RANDOM_STATE)
-    km.fit(X[fit_rows])
-    names = name_clusters(km.cluster_centers_)
+    km, names = fit_roles(feats, X)
     feats["ROLE"] = pd.Series(km.predict(X), index=feats.index).map(names)
 
     cent = pd.DataFrame(km.cluster_centers_, columns=config.ROLE_FEATURES).round(2)

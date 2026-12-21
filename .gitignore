@@ -9,3 +9,5 @@ learning/
 # Python caches
 __pycache__/
 *.pyc
+# your own players scored with src/score_player.py
+outputs/my_players_scored.csv

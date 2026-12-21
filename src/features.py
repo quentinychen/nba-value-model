@@ -88,18 +88,17 @@ def add_defense_parts(data: pd.DataFrame, defense: pd.DataFrame) -> pd.DataFrame
     return two_season_average(df, config.DEFENSE_PARTS)
 
 
-def build_season(df: pd.DataFrame) -> pd.DataFrame:
-    """All feature work for ONE season (z-scores never mix seasons)."""
-    df = df.copy()
-    floor = minutes_floor(df)
-    df["ABOVE_FLOOR"] = df["TOTAL_MIN"] >= floor
-    df = df[df["TOTAL_MIN"] >= config.MIN_MINUTES_SCORED].copy()
-    ref = df[df["ABOVE_FLOOR"]]
+def add_pillars(df: pd.DataFrame, ref: pd.DataFrame) -> pd.DataFrame:
+    """The four pillars, measured on the ruler of `ref` (one season's regulars).
 
+    build_season passes that season's own players; src/score_player.py passes
+    your own players with the same season's regulars, so both use one formula.
+    """
+    df, ref = df.copy(), ref.copy()
     # Pillar A: efficiency for the load, plus volume and self-creation
     coefs = efficiency_curve(ref)
     df["EFFICIENCY"] = df["TS_PCT"] - np.polyval(coefs, df["USG_PCT"])
-    ref = df[df["ABOVE_FLOOR"]]
+    ref["EFFICIENCY"] = ref["TS_PCT"] - np.polyval(coefs, ref["USG_PCT"])
     sc = Scaler(ref)
     df["pillar_a"] = (sc.z(df["EFFICIENCY"], "EFFICIENCY")
                       + config.USAGE_VOLUME_CREDIT * sc.z(df["USG_PCT"], "USG_PCT")
@@ -111,10 +110,19 @@ def build_season(df: pd.DataFrame) -> pd.DataFrame:
                                 ["OREB_PCT", "DREB_PCT", "STL_100", "BLK_100"]], axis=1).mean(axis=1)
     # Pillar D: tracking, hustle and on/off defense. Average of whatever parts
     # exist (hustle starts in 2015-16), 0 = league average if none do.
-    parts = [sc.z(df[c], c) for c in config.DEFENSE_PARTS if df[c].notna().any()]
+    parts = [sc.z(df[c], c) for c in config.DEFENSE_PARTS if ref[c].notna().any()]
     df["pillar_d"] = pd.concat(parts, axis=1).mean(axis=1).fillna(0) if parts else 0.0
     df["PPG_Z"] = sc.z(df["PPG"], "PPG")
     return df
+
+
+def build_season(df: pd.DataFrame) -> pd.DataFrame:
+    """All feature work for ONE season (z-scores never mix seasons)."""
+    df = df.copy()
+    floor = minutes_floor(df)
+    df["ABOVE_FLOOR"] = df["TOTAL_MIN"] >= floor
+    df = df[df["TOTAL_MIN"] >= config.MIN_MINUTES_SCORED].copy()
+    return add_pillars(df, df[df["ABOVE_FLOOR"]])
 
 
 def main() -> pd.DataFrame:
