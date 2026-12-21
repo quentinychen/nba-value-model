@@ -230,8 +230,8 @@ def combine() -> pd.DataFrame:
         pg = pg[["PLAYER_ID", "PLAYER_NAME", "TEAM_ID", "TEAM_ABBREVIATION", "TEAM_COUNT",
                  "AGE", "GP", "MIN", "PTS", "FGA", "FG3A"]]
         pg = pg.rename(columns={"MIN": "MPG", "PTS": "PPG"})
-        p100 = p100[["PLAYER_ID", "STL", "BLK"]].rename(
-            columns={"STL": "STL_100", "BLK": "BLK_100"})
+        p100 = p100[["PLAYER_ID", "STL", "BLK", "FG3M", "FG3A"]].rename(
+            columns={"STL": "STL_100", "BLK": "BLK_100", "FG3M": "FG3M_100", "FG3A": "FG3A_100"})
         # TM_TOV_PCT is turnovers per 100 plays; older nba_api versions call it TOV_PCT
         tov_col = "TM_TOV_PCT" if "TM_TOV_PCT" in adv.columns else "TOV_PCT"
         # Note: the Advanced table reports MIN per game even when asked for Totals,
@@ -331,6 +331,32 @@ def combine_teams() -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
+def combine_team_minutes() -> pd.DataFrame:
+    """Minutes each player played FOR EACH TEAM, from the on/off files.
+
+    The player tables list a traded player once, under his last team, with
+    his minutes summed over every team. The on/off files have one row per
+    team he played for, so the team weights model can split him correctly.
+    Saved to data/processed/ so the model reruns on a fresh clone.
+    """
+    frames = []
+    for season in config.SEASONS:
+        files = sorted((config.RAW_DIR / "onoff").glob(f"onoff_{season}_*.parquet"))
+        if not files:
+            continue
+        on = pd.concat([pd.read_parquet(p) for p in files], ignore_index=True)
+        on = on[on["COURT_STATUS"] == "On"]
+        on = on[["TEAM_ID", "TEAM_ABBREVIATION", "VS_PLAYER_ID", "GP", "MIN"]].rename(
+            columns={"VS_PLAYER_ID": "PLAYER_ID", "MIN": "TEAM_MIN", "GP": "TEAM_GP"})
+        on.insert(0, "SEASON", season)
+        frames.append(on)
+    out = pd.concat(frames, ignore_index=True)
+    dupes = out.duplicated(["SEASON", "TEAM_ID", "PLAYER_ID"]).sum()
+    if dupes:
+        raise RuntimeError(f"{dupes} duplicate player/team/season rows in the on/off files.")
+    return out
+
+
 def combine_playoffs() -> pd.DataFrame:
     """One row per playoff team-season: the furthest round reached and
     whether it won the title.
@@ -362,8 +388,9 @@ def combine_playoffs() -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-def main() -> pd.DataFrame:
-    download_all()
+def main(download: bool = True) -> pd.DataFrame:
+    if download:
+        download_all()
     data = combine()
     config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     data.to_parquet(config.PROCESSED_DIR / "player_seasons_raw.parquet", index=False)
@@ -373,6 +400,8 @@ def main() -> pd.DataFrame:
     team.to_parquet(config.PROCESSED_DIR / "team_seasons.parquet", index=False)
     playoffs = combine_playoffs()
     playoffs.to_parquet(config.PROCESSED_DIR / "playoff_results.parquet", index=False)
+    combine_team_minutes().to_parquet(config.PROCESSED_DIR / "player_team_minutes.parquet",
+                                      index=False)
 
     print("\nRows per season (players / with tracking defense / teams):")
     summary = pd.DataFrame({

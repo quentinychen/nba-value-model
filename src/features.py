@@ -7,6 +7,10 @@ Phase 2 changes from phase 1:
   - Pillar A gets a small credit for self-creation (unassisted makes).
   - New pillar D, defense: tracking, hustle and on/off, averaged over two seasons.
 
+Dec 21, 2026 changes (each checked against team net rating and DARKO):
+  - New pillar E, spacing: shrunk three-pointers made per 100 possessions.
+  - Pillar A no longer credits self-creation; pillar D no longer uses on/off.
+
 Run:  python -m src.features
 """
 import numpy as np
@@ -88,6 +92,25 @@ def add_defense_parts(data: pd.DataFrame, defense: pd.DataFrame) -> pd.DataFrame
     return two_season_average(df, config.DEFENSE_PARTS)
 
 
+def spacing(df: pd.DataFrame, ref: pd.DataFrame) -> pd.Series:
+    """Spacing / gravity proxy: three-point volume times (shrunk) accuracy.
+
+    A shooter defenders must stay attached to bends the defense even when he
+    never touches the ball, which usage and assists can't see. 3P% is noisy
+    (it takes ~750 attempts to settle), so each player's 3P% is pulled toward
+    the season average by SPACING_PRIOR_ATTEMPTS phantom attempts first.
+    """
+    lg = (ref["FG3M_100"] * ref["TOTAL_MIN"]).sum() / (ref["FG3A_100"] * ref["TOTAL_MIN"]).sum()
+    if {"FG3A", "GP"} <= set(df.columns):
+        att = df["FG3A"] * df["GP"]          # season three-point attempts
+    else:                                    # src/score_player.py: estimate them
+        att = df["FG3A_100"] * df["TOTAL_MIN"] / 48
+    pct = (df["FG3M_100"] / df["FG3A_100"]).where(df["FG3A_100"] > 0, lg)
+    k = config.SPACING_PRIOR_ATTEMPTS
+    pct = (att * pct + k * lg) / (att + k)
+    return df["FG3A_100"] * pct
+
+
 def add_pillars(df: pd.DataFrame, ref: pd.DataFrame) -> pd.DataFrame:
     """The four pillars, measured on the ruler of `ref` (one season's regulars).
 
@@ -95,6 +118,7 @@ def add_pillars(df: pd.DataFrame, ref: pd.DataFrame) -> pd.DataFrame:
     your own players with the same season's regulars, so both use one formula.
     """
     df, ref = df.copy(), ref.copy()
+    df["SPACING"], ref["SPACING"] = spacing(df, ref), spacing(ref, ref)
     # Pillar A: efficiency for the load, plus volume and self-creation
     coefs = efficiency_curve(ref)
     df["EFFICIENCY"] = df["TS_PCT"] - np.polyval(coefs, df["USG_PCT"])
@@ -108,11 +132,13 @@ def add_pillars(df: pd.DataFrame, ref: pd.DataFrame) -> pd.DataFrame:
     # Pillar C: rebounding and box-score defense
     df["pillar_c"] = pd.concat([sc.z(df[c], c) for c in
                                 ["OREB_PCT", "DREB_PCT", "STL_100", "BLK_100"]], axis=1).mean(axis=1)
-    # Pillar D: tracking, hustle and on/off defense. Average of whatever parts
+    # Pillar D: tracking and hustle defense. Average of whatever parts
     # exist (hustle starts in 2015-16), 0 = league average if none do.
     parts = [sc.z(df[c], c) for c in config.DEFENSE_PARTS if ref[c].notna().any()]
     df["pillar_d"] = pd.concat(parts, axis=1).mean(axis=1).fillna(0) if parts else 0.0
     df["PPG_Z"] = sc.z(df["PPG"], "PPG")
+    # Pillar E: spacing (three-point volume x shrunk accuracy)
+    df["pillar_e"] = sc.z(df["SPACING"], "SPACING")
     return df
 
 

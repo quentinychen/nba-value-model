@@ -2,13 +2,16 @@
 
 nba_api has no per-season position, and positions are blurry anyway (is
 Jokic a center?). Instead we describe each player-season with five style
-numbers and let K-Means find groups of players who play alike:
+numbers and his playing time, and let K-Means find groups of players who
+play alike:
 
   USG_PCT          how much of the offense ends with him
   AST_PCT          how much he sets up teammates
   FG3A_RATE        share of his shots that are threes
   REB_PCT          share of available rebounds he grabs
   PAINT_PTS_SHARE  share of his points scored in the paint
+  MPG              minutes per game: separates a bench creator from a star
+                   creator, so shrinkage pulls each toward the right group
 
 Run:  python -m src.roles
 """
@@ -27,7 +30,8 @@ def style_z(df: pd.DataFrame, ref: pd.DataFrame) -> pd.DataFrame:
     for c in config.ROLE_FEATURES:
         lo, hi = ref[c].quantile([config.CLIP_LOW, config.CLIP_HIGH])
         r = ref[c].clip(lo, hi)
-        cols[c] = ((df[c].clip(lo, hi) - r.mean()) / r.std(ddof=0)).fillna(0)
+        w = config.ROLE_FEATURE_WEIGHTS.get(c, 1.0)
+        cols[c] = w * ((df[c].clip(lo, hi) - r.mean()) / r.std(ddof=0)).fillna(0)
     return pd.DataFrame(cols, index=df.index)
 
 

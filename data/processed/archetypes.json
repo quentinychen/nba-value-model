@@ -2,51 +2,51 @@
   "finalists": 52,
   "seasons": 13,
   "k": 3,
-  "stability": 0.913,
+  "stability": 0.803,
   "centroids": {
     "Two-star core": {
-      "STAR1": 1.929,
-      "STAR2": 2.018,
-      "DEPTH": 0.078,
-      "THREE_RATE": 0.822,
-      "RIM_PROTECT": 0.903,
-      "DEFENSE": 1.464,
-      "BIG_SHARE": -0.784
-    },
-    "One star and shooters": {
-      "STAR1": 1.038,
-      "STAR2": 0.28,
-      "DEPTH": -0.206,
-      "THREE_RATE": 0.432,
-      "RIM_PROTECT": -0.42,
-      "DEFENSE": -0.384,
-      "BIG_SHARE": -0.31
+      "STAR1": 1.949,
+      "STAR2": 2.147,
+      "DEPTH": 0.214,
+      "THREE_RATE": 0.838,
+      "RIM_PROTECT": 0.934,
+      "DEFENSE": 1.317,
+      "BIG_SHARE": -0.917
     },
     "Deep two-way": {
-      "STAR1": 0.133,
-      "STAR2": 0.452,
-      "DEPTH": 1.391,
-      "THREE_RATE": 0.567,
-      "RIM_PROTECT": 0.553,
-      "DEFENSE": 1.139,
-      "BIG_SHARE": -0.291
+      "STAR1": 0.496,
+      "STAR2": 0.559,
+      "DEPTH": 1.343,
+      "THREE_RATE": 0.787,
+      "RIM_PROTECT": 0.517,
+      "DEFENSE": 1.223,
+      "BIG_SHARE": -0.375
+    },
+    "One star and shooters": {
+      "STAR1": 0.858,
+      "STAR2": 0.352,
+      "DEPTH": -0.08,
+      "THREE_RATE": 0.276,
+      "RIM_PROTECT": -0.371,
+      "DEFENSE": -0.388,
+      "BIG_SHARE": -0.179
     }
   },
   "counts": {
     "Two-star core": {
       "finalists": 13,
       "made Finals": 8,
-      "champions": 6
-    },
-    "One star and shooters": {
-      "finalists": 22,
-      "made Finals": 11,
-      "champions": 3
+      "champions": 5
     },
     "Deep two-way": {
-      "finalists": 17,
+      "finalists": 16,
       "made Finals": 7,
-      "champions": 4
+      "champions": 5
+    },
+    "One star and shooters": {
+      "finalists": 23,
+      "made Finals": 11,
+      "champions": 3
     }
   },
   "test": {
@@ -61,27 +61,27 @@
       "top4_hits": 2.15
     },
     "roster build only": {
-      "log_loss": 0.2992,
-      "auc": 0.832,
-      "top4_hits": 1.77
+      "log_loss": 0.2986,
+      "auc": 0.829,
+      "top4_hits": 1.85
     },
     "net rating + roster build": {
-      "log_loss": 0.254,
+      "log_loss": 0.2575,
       "auc": 0.895,
-      "top4_hits": 1.92
+      "top4_hits": 2.0
     }
   },
   "current_model": "net rating + roster build",
   "current_model_alpha": 1,
   "coefficients": {
-    "NET_RATING_Z": 1.773,
-    "STAR1_Z": 0.523,
-    "STAR2_Z": 0.018,
-    "DEPTH_Z": 0.143,
-    "THREE_RATE_Z": 0.039,
-    "RIM_PROTECT_Z": -0.026,
-    "DEFENSE_Z": 0.103,
-    "BIG_SHARE_Z": -0.552
+    "NET_RATING_Z": 1.726,
+    "STAR1_Z": 0.529,
+    "STAR2_Z": 0.087,
+    "DEPTH_Z": 0.028,
+    "THREE_RATE_Z": -0.011,
+    "RIM_PROTECT_Z": -0.087,
+    "DEFENSE_Z": 0.037,
+    "BIG_SHARE_Z": -0.437
   },
-  "finalist_median_distance": 2.038
+  "finalist_median_distance": 1.955
 }

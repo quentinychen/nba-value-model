@@ -44,9 +44,10 @@ def load_salaries() -> pd.DataFrame:
     """One row per player-season: SEASON, SPOTRAC_ID, NBA_ID (if known),
     SAL_NAME, SAL_TEAM, CAP_HIT, SPOTRAC_TYPE."""
     hist = pd.read_csv(config.SALARY_DIR / "nba_payroll_history.csv")
-    # "active" = on the roster; "exempt" = a few 2019-20 rows (same contracts).
+    # "active" = on the roster; "exempt" = a few 2019-20 rows (same contracts);
+    # "unknown" = 2 unlabeled rows that are real contracts (Joakim Noah 2016-17).
     # Dead money and cap holds are pay for players NOT playing, so they're left out.
-    hist = hist[hist["section"].isin(["active", "exempt"])]
+    hist = hist[hist["section"].isin(["active", "exempt", "unknown"])]
     past = pd.DataFrame({
         "SEASON": hist["season_end"].map(season_from_end_year),
         "SPOTRAC_ID": hist["spotrac_id"],
@@ -152,6 +153,26 @@ def match_ids(sal: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame:
     # Two salary rows can't claim the same player in one season
     sal = sal.sort_values("CAP_HIT", ascending=False).drop_duplicates(["SEASON", "PLAYER_ID"])
     return sal.drop(columns=["NBA_ID", "KEY"])
+
+
+def print_unmatched_reasons(missing: pd.DataFrame) -> None:
+    """Why graded players have no salary. Audited Dec 21, 2026: none were
+    name mismatches (no unmatched player had a close name among the unused
+    salary rows of his season). They are gaps in the source: Charlotte's
+    2013-14 payroll (a copy of New Orleans'), players who appear only as
+    another team's dead money (waived, then signed elsewhere, usually for
+    the minimum), and two-way or 10-day deals the source never lists."""
+    hist = pd.read_csv(config.SALARY_DIR / "nba_payroll_history.csv")
+    hist = hist.assign(SEASON=hist["season_end"].map(season_from_end_year),
+                       KEY=hist["player"].map(normalize_name))
+    dead = set(zip(hist.loc[hist["section"] == "dead_money", "SEASON"],
+                   hist.loc[hist["section"] == "dead_money", "KEY"]))
+    keys = list(zip(missing["SEASON"], missing["PLAYER_NAME"].map(normalize_name)))
+    cha = (missing["SEASON"] == config.SEASONS[0]) & (missing["TEAM_ABBREVIATION"] == "CHA")
+    only_dead = pd.Series([k in dead for k in keys], index=missing.index) & ~cha
+    print(f"Unmatched: {len(missing)} player-seasons. {int(cha.sum())} are the 2013-14 Charlotte "
+          f"payroll gap, {int(only_dead.sum())} appear only as another team's dead money, "
+          f"{int((~cha & ~only_dead).sum())} are not in the source at all (two-way / 10-day deals).")
 
 
 # ---- 2. Contract types --------------------------------------------------------
@@ -277,6 +298,9 @@ def main() -> pd.DataFrame:
     values = pd.read_parquet(config.PROCESSED_DIR / "player_values.parquet")
     raw = pd.read_parquet(config.PROCESSED_DIR / "player_seasons_raw.parquet")
     draft = pd.read_parquet(config.RAW_DIR / "draft_history.parquet")
+    if config.ESTIMATED_CAP_SEASONS:
+        print(f"Reminder: no salary cap figures for {', '.join(config.ESTIMATED_CAP_SEASONS)} in "
+              "src/config.py yet; using estimates (last cap + 10% a year). Add the real ones.")
 
     sal = load_salaries()
     sal = match_ids(sal, raw)
@@ -291,6 +315,7 @@ def main() -> pd.DataFrame:
     missing = df[df["CAP_HIT"].isna()].nlargest(10, "TOTAL_MIN")
     print("\nMost minutes without a salary match (check these):")
     print(missing[["SEASON", "PLAYER_NAME", "TEAM_ABBREVIATION", "TOTAL_MIN"]].to_string(index=False))
+    print_unmatched_reasons(df[df["CAP_HIT"].isna()])
     df = df.dropna(subset=["CAP_HIT"]).copy()
 
     df["CAP_PCT"] = 100 * df["CAP_HIT"] / df["SEASON"].map(config.SALARY_CAP)

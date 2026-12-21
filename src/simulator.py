@@ -30,7 +30,7 @@ from sklearn.linear_model import LinearRegression, LogisticRegression
 from sklearn.metrics import brier_score_loss, log_loss
 
 from src import config
-from src.archetypes import player_scores, rotations
+from src.archetypes import player_scores
 from src.model import load_weights
 
 ROSTER_FEATURES = [f"{c}_Z" for c in config.ARCHETYPE_FEATURES]
@@ -42,13 +42,143 @@ def sigmoid(x):
 
 # ---- 1. Team strength ----------------------------------------------------------
 
-def roster_ratings(players: pd.DataFrame) -> pd.DataFrame:
-    """Minutes-weighted average value score of each team's top 8 (the same
-    rotation phase 4 used). Its units are value-score z's, not points yet."""
-    rot = rotations(players)
-    rot["SHARE"] = rot["TEAM_MIN"] / rot.groupby(["SEASON", "TEAM_ID"])["TEAM_MIN"].transform("sum")
+def minutes_k(raw: pd.DataFrame, teams: pd.DataFrame) -> tuple[float, dict]:
+    """How many games is last season's minutes rate worth? Learned like
+    shrinkage's k: the k whose blend of this season's and last season's
+    minutes per team game best predicts the player's NEXT season."""
+    r = raw[["SEASON", "PLAYER_ID", "TOTAL_MIN"]].copy()
+    games = teams.groupby("SEASON")["GP"].max()
+    r["G"] = r["SEASON"].map(games)
+    r["RATE"] = r["TOTAL_MIN"] / r["G"]
+    r["YEAR"] = r["SEASON"].str[:4].astype(int)
+    a = r[["PLAYER_ID", "YEAR", "RATE"]]
+    m = (r.merge(a.assign(YEAR=a["YEAR"] + 1).rename(columns={"RATE": "PREV"}), on=["PLAYER_ID", "YEAR"])
+          .merge(a.assign(YEAR=a["YEAR"] - 1).rename(columns={"RATE": "NEXT"}), on=["PLAYER_ID", "YEAR"]))
+    m = m[m["SEASON"] < config.SEASONS[-2]]   # the next season must be complete
+    errs = {k: float(np.sqrt((((m["G"] * m["RATE"] + k * m["PREV"]) / (m["G"] + k)
+                               - m["NEXT"]) ** 2).mean()))
+            for k in config.ROTATION_BLEND_K_GRID}
+    return min(errs, key=errs.get), {k: round(e, 3) for k, e in errs.items()}
+
+
+def projected_rotations(players: pd.DataFrame, raw: pd.DataFrame, teams: pd.DataFrame,
+                        k_current: float, last_team_only: bool, overrides: pd.DataFrame = None,
+                        k_done: float = 0.0) -> pd.DataFrame:
+    """Each team's 8 players with the most PROJECTED minutes per team game.
+
+    Phase 6 ranked players by minutes already played for the team. In a
+    season still in progress that hides a star who missed the first weeks
+    (Anthony Edwards: 4 of Minnesota's first 29 games), so his team looked
+    like a longshot. Now, in the season in progress, each player's minutes
+    per team game are blended with last season's, the same way shrinkage
+    blends a player's numbers:
+
+        rate = (team games * this season's rate + k * last season's rate) / (team games + k)
+
+    k_current (in games) comes from minutes_k. Finished seasons use k_done,
+    0 by default: blending them made the playoff game model worse (a star
+    who missed the season's end usually misses the playoffs too, so the
+    minutes already played are the better guide). With last_team_only, a player
+    traded away counts only for the team he finished with. `overrides`
+    (data/external/rotation_overrides.csv) replaces the projection for named
+    players in the current season: MPG 0 = out for the season.
+    """
+    tm = pd.read_parquet(config.PROCESSED_DIR / "player_team_minutes.parquet")
+    team_gp = teams.set_index(["SEASON", "TEAM_ID"])["GP"]
+    tm["TEAM_GAMES"] = pd.MultiIndex.from_frame(tm[["SEASON", "TEAM_ID"]]).map(team_gp)
+    tm["RATE_NOW"] = tm["TEAM_MIN"] / tm["TEAM_GAMES"]
+
+    r = raw[["SEASON", "PLAYER_ID", "PLAYER_NAME", "TEAM_ID", "TOTAL_MIN"]].copy()
+    season_games = teams.groupby("SEASON")["GP"].max()
+    r["RATE"] = r["TOTAL_MIN"] / r["SEASON"].map(season_games)
+    nxt = {s: config.season_label(int(s[:4]) + 1) for s in config.SEASONS}
+    prev = r.assign(SEASON=r["SEASON"].map(nxt))[["SEASON", "PLAYER_ID", "RATE"]]
+    tm = tm.merge(prev.rename(columns={"RATE": "RATE_PREV"}), on=["SEASON", "PLAYER_ID"], how="left")
+    tm["RATE_PREV"] = tm["RATE_PREV"].fillna(tm["RATE_NOW"])
+    k = np.where(tm["SEASON"] == config.CURRENT_SEASON, k_current, k_done)
+    tm["PROJ"] = ((tm["TEAM_GAMES"] * tm["RATE_NOW"] + k * tm["RATE_PREV"])
+                  / (tm["TEAM_GAMES"] + k))
+
+    if last_team_only:
+        last = r.set_index(["SEASON", "PLAYER_ID"])["TEAM_ID"]
+        tm = tm[pd.MultiIndex.from_frame(tm[["SEASON", "PLAYER_ID"]]).map(last) == tm["TEAM_ID"]]
+
+    tm = tm[["SEASON", "TEAM_ID", "TEAM_ABBREVIATION", "PLAYER_ID", "PROJ"]]
+    if overrides is not None and len(overrides):
+        tm = apply_overrides(tm, overrides, raw, teams)
+
+    # Value score: this season's, else last season's (known at the time),
+    # else a fringe player's (the season's 5th percentile).
+    vals = players[["SEASON", "PLAYER_ID", "PLAYER_NAME", "VALUE"]]
+    tm = tm.merge(vals, on=["SEASON", "PLAYER_ID"], how="left")
+    pv = vals.assign(SEASON=vals["SEASON"].map(nxt))[["SEASON", "PLAYER_ID", "VALUE"]]
+    tm = tm.merge(pv.rename(columns={"VALUE": "VALUE_PREV"}), on=["SEASON", "PLAYER_ID"], how="left")
+    fringe = players.groupby("SEASON")["VALUE"].quantile(0.05)
+    tm["VALUE"] = tm["VALUE"].fillna(tm["VALUE_PREV"]).fillna(tm["SEASON"].map(fringe))
+    rot = (tm.sort_values("PROJ", ascending=False)
+             .groupby(["SEASON", "TEAM_ID"]).head(config.ROTATION_SIZE))
+    return rot
+
+
+def apply_overrides(tm: pd.DataFrame, overrides: pd.DataFrame, raw: pd.DataFrame,
+                    teams: pd.DataFrame) -> pd.DataFrame:
+    """Set projected minutes per game for named current-season players.
+
+    overrides has columns PLAYER_NAME, TEAM (abbreviation) and MPG. A player
+    already on the team gets the new MPG; one who isn't (back from a long
+    injury with no minutes yet, or just traded in) is added with it.
+    """
+    from src.benchmark import normalize_name
+    cur = raw[raw["SEASON"] == config.CURRENT_SEASON]
+    ids = {}
+    for _, row in raw.sort_values("SEASON").iterrows():
+        ids[normalize_name(row["PLAYER_NAME"])] = row["PLAYER_ID"]
+    abbr = tm[tm["SEASON"] == config.CURRENT_SEASON].groupby("TEAM_ABBREVIATION")["TEAM_ID"].first()
+    tm = tm.copy()
+    for _, o in overrides.iterrows():
+        key = normalize_name(o["PLAYER_NAME"])
+        if key not in ids:
+            raise ValueError(f"rotation_overrides.csv: no player called {o['PLAYER_NAME']!r} in the data.")
+        if o["TEAM"] not in abbr.index:
+            raise ValueError(f"rotation_overrides.csv: unknown team {o['TEAM']!r} (use e.g. MIN, BOS).")
+        pid, tid = ids[key], abbr[o["TEAM"]]
+        here = (tm["SEASON"] == config.CURRENT_SEASON) & (tm["PLAYER_ID"] == pid)
+        tm = tm[~here]  # drop him from every team, then add him where he plays now
+        tm = pd.concat([tm, pd.DataFrame([{
+            "SEASON": config.CURRENT_SEASON, "TEAM_ID": tid, "TEAM_ABBREVIATION": o["TEAM"],
+            "PLAYER_ID": pid, "PROJ": float(o["MPG"])}])], ignore_index=True)
+        print(f"  override: {o['PLAYER_NAME']} ({o['TEAM']}) projected at {float(o['MPG']):.0f} MPG")
+    return tm
+
+
+def load_overrides() -> pd.DataFrame:
+    path = config.ROTATION_OVERRIDES
+    if not path.exists():
+        return None
+    o = pd.read_csv(path, comment="#")
+    need = {"PLAYER_NAME", "TEAM", "MPG"}
+    if not need <= set(o.columns):
+        raise ValueError(f"{path.name} needs columns {sorted(need)}; it has {list(o.columns)}")
+    print(f"Rotation overrides from {path.name}: {len(o)} players")
+    return o
+
+
+def roster_ratings(rot: pd.DataFrame) -> pd.DataFrame:
+    """Projected-minutes-weighted average value score of each team's top 8,
+    plus its two best players' scores (star power), z-scored within season.
+    ROSTER_RAW is in value-score z's, not points yet."""
+    rot = rot.copy()
+    rot["SHARE"] = rot["PROJ"] / rot.groupby(["SEASON", "TEAM_ID"])["PROJ"].transform("sum")
     rot["W"] = rot["SHARE"] * rot["VALUE"]
-    return rot.groupby(["SEASON", "TEAM_ID"])["W"].sum().rename("ROSTER_RAW").reset_index()
+    g = rot.groupby(["SEASON", "TEAM_ID"])
+    out = g["W"].sum().rename("ROSTER_RAW").to_frame()
+    top2 = rot.sort_values("VALUE", ascending=False).groupby(["SEASON", "TEAM_ID"])["VALUE"]
+    out["STAR1"] = top2.apply(lambda v: v.iloc[0])
+    out["STAR2"] = top2.apply(lambda v: v.iloc[1] if len(v) > 1 else v.iloc[0])
+    out = out.reset_index()
+    for c in ["STAR1", "STAR2"]:
+        out[f"{c}_Z"] = out.groupby("SEASON")[c].transform(lambda s: (s - s.mean()) / s.std(ddof=0))
+    return out[["SEASON", "TEAM_ID", "ROSTER_RAW", "STAR1_Z", "STAR2_Z"]]
 
 
 def playoff_games() -> pd.DataFrame:
@@ -475,6 +605,7 @@ def simulate_current(t: pd.DataFrame, rosters: pd.DataFrame, game: dict, coef: d
 
 def main() -> dict:
     feats = pd.read_parquet(config.PROCESSED_DIR / "player_features.parquet")
+    raw = pd.read_parquet(config.PROCESSED_DIR / "player_seasons_raw.parquet")
     teams = pd.read_parquet(config.PROCESSED_DIR / "team_seasons.parquet")
     playoffs = pd.read_parquet(config.PROCESSED_DIR / "playoff_results.parquet")
     rosters = pd.read_parquet(config.PROCESSED_DIR / "team_rosters.parquet")
@@ -486,10 +617,51 @@ def main() -> dict:
           f"home team won {games.loc[games['HOME'] == 1, 'HOME_WIN'].mean():.1%} "
           f"(bubble season left out of that number)")
 
-    # 1. Strength
-    roster = roster_ratings(player_scores(feats, load_weights()))
-    t, info = team_strength(teams, roster, games, done_seasons)
-    t = t.merge(rosters[["SEASON", "TEAM_ID"] + ROSTER_FEATURES], on=["SEASON", "TEAM_ID"], how="left")
+    # 1. Strength, from projected rotations. Pick the minutes blend (k) and
+    #    whether traded-away players count, by the playoff game model's
+    #    leave-one-season-out log loss.
+    players = player_scores(feats, load_weights())
+    overrides = load_overrides()
+
+    k_now, k_errs = minutes_k(raw, teams)
+    print(f"\nRotation minutes in {config.CURRENT_SEASON}: last season's minutes per team game "
+          f"count as {k_now} games (error predicting next season's minutes by k: "
+          + ", ".join(f"{k}: {e}" for k, e in k_errs.items()) + ")")
+
+    def build(k_done, last_team_only, quiet=True):
+        rot = projected_rotations(players, raw, teams, k_now, last_team_only,
+                                  None if quiet else overrides, k_done=k_done)
+        roster = roster_ratings(rot)
+        t, info = team_strength(teams, roster[["SEASON", "TEAM_ID", "ROSTER_RAW"]], games, done_seasons)
+        # Star power from the same rotation; the rest of the roster build
+        # (depth, threes, defense...) from phase 4.
+        r = rosters.drop(columns=["STAR1_Z", "STAR2_Z"]).merge(
+            roster[["SEASON", "TEAM_ID", "STAR1_Z", "STAR2_Z"]], on=["SEASON", "TEAM_ID"], how="left")
+        t = t.merge(r[["SEASON", "TEAM_ID"] + ROSTER_FEATURES], on=["SEASON", "TEAM_ID"], how="left")
+        return t, info, r, rot
+
+    # Finished seasons: does blending (k_done > 0) or dropping traded-away
+    # players help the playoff game model on seasons it never saw?
+    print("Finished seasons' rotations, by playoff game log loss (leave one season out):")
+    tried = {}
+    for last_team_only in (False, True):
+        for k in config.ROTATION_BLEND_K_GRID:
+            t, _, r, _ = build(k, last_team_only)
+            g = game_table(games, t, r)
+            p, _ = loso_game_probs(g, ["HOME", "D_STRENGTH", "D_STARS_Z"], [10])
+            tried[(k, last_team_only)] = log_loss(g["HOME_WIN"], p)
+            print(f"  blend k={k:>3}  traded-away players dropped={str(last_team_only):5s}  "
+                  f"log loss {tried[(k, last_team_only)]:.4f}")
+    k_done, last_best = min(tried, key=tried.get)
+    print(f"  -> finished seasons: k = {k_done}; traded-away players dropped = {last_best}")
+    t, info, rosters, rot = build(k_done, last_best, quiet=False)
+    info |= {"rotation_k_current": k_now, "rotation_k_finished": k_done,
+             "rotation_last_team_only": last_best,
+             "rotation_tests": {f"k={k}, last_team_only={lt}": round(v, 4) for (k, lt), v in tried.items()}}
+    cur_rot = rot[rot["SEASON"] == config.CURRENT_SEASON]
+    cur_rot[["TEAM_ABBREVIATION", "PLAYER_NAME", "PROJ", "VALUE"]].round(2).to_csv(
+        config.OUTPUT_DIR / f"rotations_{config.CURRENT_SEASON}.csv", index=False)
+
     print(f"\nRoster rating -> net rating: NR = {info['roster_line']['intercept']} + "
           f"{info['roster_line']['slope']} x roster score (R^2 {info['roster_line']['r2']})")
     print(f"One game's noise: {info['sigma_game']} points per 100 possessions; true strength "

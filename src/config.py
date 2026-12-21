@@ -1,4 +1,5 @@
 """Every setting for the project lives here, so nothing is hard-coded elsewhere."""
+import os
 from pathlib import Path
 
 # ---- Paths -------------------------------------------------------------
@@ -10,7 +11,11 @@ OUTPUT_DIR = ROOT / "outputs"
 
 # ---- Seasons -----------------------------------------------------------
 FIRST_SEASON_START = 2013   # 2013-14: player tracking data starts here
+# The season in progress. `python run_all.py --new-season 2027-28` rewrites
+# this line (and clears the right cached files) when a new season starts.
+# The environment variable NBA_CURRENT_SEASON_START overrides it for one run.
 CURRENT_SEASON_START = 2026  # 2026-27 is in progress
+CURRENT_SEASON_START = int(os.environ.get("NBA_CURRENT_SEASON_START", CURRENT_SEASON_START))
 
 
 def season_label(start_year: int) -> str:
@@ -20,7 +25,8 @@ def season_label(start_year: int) -> str:
 
 SEASONS = [season_label(y) for y in range(FIRST_SEASON_START, CURRENT_SEASON_START + 1)]
 CURRENT_SEASON = season_label(CURRENT_SEASON_START)
-CHART_SEASONS = ["2025-26", CURRENT_SEASON]
+LAST_SEASON = season_label(CURRENT_SEASON_START - 1)   # the latest completed season
+CHART_SEASONS = [LAST_SEASON, CURRENT_SEASON]
 
 # ---- API politeness ----------------------------------------------------
 SLEEP_BETWEEN_CALLS = 1.5  # seconds
@@ -52,37 +58,61 @@ MIN_MINUTES_SCORED = 100
 # ---- Features ----------------------------------------------------------
 CLIP_LOW, CLIP_HIGH = 0.01, 0.99  # clip raw features at 1st/99th percentile
 USAGE_VOLUME_CREDIT = 0.5          # Pillar A = z(eff) + 0.5 * z(USG) ...
-SELF_CREATION_CREDIT = 0.25        # ... + 0.25 * z(share of makes that were unassisted)
+SELF_CREATION_CREDIT = 0.0         # ... + this * z(share of makes that were unassisted).
+# Was 0.25 until Dec 21, 2026. With the spacing pillar in, dropping it improved
+# both team net rating R^2 and DARKO agreement: it double-counted usage and
+# docked catch-and-shoot players for being assisted.
 TURNOVER_PENALTY = 0.5             # Pillar B = z(AST%) - 0.5 * z(TOV%)
 
+# Pillar E, spacing (Dec 21, 2026): three-pointers made per 100 possessions,
+# with 3P% shrunk toward the season average by this many phantom attempts.
+# A gravity proxy so low-usage shooters aren't scored as if standing in the
+# corner did nothing. Its weight is learned like the other pillars'.
+SPACING_PRIOR_ATTEMPTS = 300
+
 # Pillar D, defense. Each part is noisy in one season, so it is averaged over
-# this season and last season, weighted by minutes.
-DEFENSE_PARTS = ["DFG_DIFF", "CONTESTS_36", "DEFLECTIONS_36", "ONOFF_DEF"]
+# this season and last season, weighted by minutes. On/off defense
+# (ONOFF_DEF) was dropped on Dec 21, 2026: it mostly measures the lineups a
+# player shares (good wings on bad defensive teams were docked for it), and
+# removing it improved team net rating R^2 and DARKO agreement. It is still
+# computed and shown on the leaderboards.
+DEFENSE_PARTS = ["DFG_DIFF", "CONTESTS_36", "DEFLECTIONS_36"]
 
 # ---- Role clusters ------------------------------------------------------
-ROLE_FEATURES = ["USG_PCT", "AST_PCT", "FG3A_RATE", "REB_PCT", "PAINT_PTS_SHARE"]
-N_ROLES = 6
+# Style numbers, plus minutes per game. MPG was added on Dec 21, 2026: without
+# it, a 17-minute backup point guard (T.J. McConnell) landed in the same
+# cluster as 35-minute heliocentric stars, and shrinkage then pulled his small
+# sample toward THEIR average. With it, bench creators form their own group.
+# Tested against leave-one-season-out team net rating and DARKO (README).
+ROLE_FEATURES = ["USG_PCT", "AST_PCT", "FG3A_RATE", "REB_PCT", "PAINT_PTS_SHARE", "MPG"]
+N_ROLES = 7
+# Extra weight per style number in the clustering (1 = normal). Weights of
+# 0.5 and 0.7 on MPG were tested and left bench creators with the stars.
+ROLE_FEATURE_WEIGHTS = {"MPG": 1.0}
 RANDOM_STATE = 42
 # Our guess at what each role looks like, in z-scores of ROLE_FEATURES (same
 # order). Each K-Means cluster gets the name of the closest guess, one name
-# per cluster. First guesses were checked against the real centroids on
-# Dec 20, 2026 and renamed to fit (examples are 2025-26 players).
+# per cluster. Set from the real centroids on Dec 21, 2026, after MPG was
+# added (examples are 2025-26 players).
 ROLE_PROTOTYPES = {
-    "Primary creator":   [1.5, 1.75, -0.15, -0.5, -0.2],   # Maxey, Brunson, Mitchell
-    "Frontcourt hub":    [1.1, 0.2, -0.75, 1.05, 0.5],     # Jokic, Giannis, Sengun, Banchero
-    "Secondary guard":   [0.2, 0.6, 0.25, -0.75, -0.45],   # Bane, White, Pritchard
-    "Spot-up shooter":   [-0.65, -0.55, 1.2, -0.6, -1.05], # DiVincenzo, Camara, AJ Green
-    "Versatile forward": [-0.45, -0.6, 0.0, 0.1, 0.2],     # McDaniels, Jabari Smith, Okongwu
-    "Rim big":           [-0.6, -0.65, -1.55, 1.5, 1.7],   # Gobert, Duren, Clingan
+    "Primary creator":   [1.55, 1.6, -0.05, -0.45, -0.35, 1.25],  # Maxey, Brunson, Durant
+    "Frontcourt hub":    [1.05, 0.2, -0.9, 1.2, 0.7, 0.9],        # Jokic, Barnes, Amen Thompson
+    "Starting wing":     [0.2, -0.3, 0.4, -0.45, -0.5, 0.75],     # Bane, Camara, Bridges, White
+    "Bench playmaker":   [0.0, 1.2, -0.05, -0.75, -0.1, -0.45],   # McConnell, Davion Mitchell, Shead
+    "Spot-up shooter":   [-0.75, -0.55, 1.25, -0.65, -1.05, -0.55],  # DiVincenzo, AJ Green, O'Neale
+    "Versatile forward": [-0.5, -0.6, -0.05, 0.15, 0.3, -0.85],   # Wendell Carter, LaRavia, Bruce Brown
+    "Rim big":           [-0.6, -0.7, -1.55, 1.55, 1.7, -0.5],    # Gobert, Clingan, Duren
 }
 
 # ---- Shrinkage -----------------------------------------------------------
 # shrunk = (minutes * raw + k * prior) / (minutes + k). k is in minutes and is
 # learned per pillar: the k whose shrunk scores best predict next season.
 SHRINK_K_GRID = [0, 100, 250, 500, 750, 1000, 1500, 2000, 3000]
+# Priors learn_k may choose from (league average and role average always).
+SHRINK_PRIORS = ["minutes", "role+minutes"]
 
 # ---- Model -------------------------------------------------------------
-PILLARS = ["pillar_a", "pillar_b", "pillar_c", "pillar_d"]
+PILLARS = ["pillar_a", "pillar_b", "pillar_c", "pillar_d", "pillar_e"]
 # Phase 1's hand-set weights: the fallback, and the comparison for phase 2.
 WEIGHTS = {"pillar_a": 0.40, "pillar_b": 0.30, "pillar_c": 0.30}
 # Phase 2 learns weights by predicting each team's NEXT-season net rating.
@@ -132,6 +162,18 @@ MIN_SALARY_2YR = {
     "2022-23": 1_836_090, "2023-24": 2_019_706, "2024-25": 2_087_519,
     "2025-26": 2_296_274, "2026-27": 2_449_421,
 }
+# A season missing above (a new season before you've typed in its figures)
+# gets an estimate: the last known cap grown 10% a year (the most the CBA
+# allows) and the minimum scaled with it. Contracts print a reminder.
+CAP_GROWTH_ESTIMATE = 0.10
+ESTIMATED_CAP_SEASONS = []
+for _s in SEASONS:
+    if _s not in SALARY_CAP:
+        _last = max(k for k in SALARY_CAP if k < _s)
+        _years = int(_s[:4]) - int(_last[:4])
+        SALARY_CAP[_s] = round(SALARY_CAP[_last] * (1 + CAP_GROWTH_ESTIMATE) ** _years)
+        MIN_SALARY_2YR[_s] = round(MIN_SALARY_2YR[_last] * SALARY_CAP[_s] / SALARY_CAP[_last])
+        ESTIMATED_CAP_SEASONS.append(_s)
 MAX_CAP_PCT = 35.0          # the biggest contracts start at 35% of the cap
 ROOKIE_SCALE_SEASONS = 4    # first-round picks: 2 guaranteed years + 2 team options
 # Spotrac and stats.nba.com spell a few names differently. Keys and values
@@ -146,7 +188,7 @@ NAME_ALIASES = {
 # market (veteran deals and minimum deals). Rookie-scale pay is set by draft
 # slot and two-way pay by rule, so they're left out of the fit.
 MARKET_TYPES = ["Veteran", "Minimum"]
-CONTRACT_CHART_SEASONS = ["2025-26", CURRENT_SEASON]
+CONTRACT_CHART_SEASONS = [LAST_SEASON, CURRENT_SEASON]
 
 # ---- Championship archetypes (phase 4) -----------------------------------
 # A team's rotation = its 8 players with the most regular-season minutes FOR
@@ -195,7 +237,7 @@ TRAJECTORY_FEATURES = [
     "AGE", "YEARS_SINCE_DRAFT", "DRAFT_PICK",       # where he is in his career
     "VALUE", "VALUE_PREV", "VALUE_TREND", "RAW_GAP",  # how good, and how sure we are
     "MPG", "GP_SHARE",                               # role size and health
-    "pillar_a", "pillar_b", "pillar_c", "pillar_d",  # what kind of value
+    "pillar_a", "pillar_b", "pillar_c", "pillar_d", "pillar_e",  # what kind of value
     "USG_PCT", "TS_PCT", "AST_PCT", "REB_PCT", "FG3A_RATE",
     "ROLE",
 ]
@@ -214,5 +256,13 @@ SEASON_GAMES = 82
 BUBBLE_SEASON = "2019-20"
 # Conferences haven't changed since 2004-05 (New Orleans and Charlotte kept
 # their sides through their renames), so one list covers every season here.
+# Rotation minutes for the simulator (Dec 21, 2026): this season's minutes per
+# team game blended with last season's, k games' worth of prior. k = 0 is the
+# phase 6 behaviour. Chosen by playoff game log loss in src/simulator.py.
+ROTATION_BLEND_K_GRID = [0, 10, 20, 33, 50, 82]
+# Optional: your own projections for named players this season (injuries,
+# returns, trades not in the data yet). Columns PLAYER_NAME, TEAM, MPG;
+# MPG 0 = out for the season. Ignored by Git, like the rest of data/external.
+ROTATION_OVERRIDES = EXTERNAL_DIR / "rotation_overrides.csv"
 EAST_TEAMS = {"ATL", "BOS", "BKN", "CHA", "CHI", "CLE", "DET", "IND",
               "MIA", "MIL", "NYK", "ORL", "PHI", "TOR", "WAS"}

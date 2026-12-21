@@ -1,31 +1,31 @@
 TEAM_ABBREVIATION,P_CONF_FINALS,NEAREST_ARCHETYPE,DISTANCE,STAR1_NAME,STAR2_NAME,NET_RATING,STAR1,STAR2,DEPTH,THREE_RATE,RIM_PROTECT,DEFENSE,BIG_SHARE
-SAS,0.716,Two-star core,2.362,Victor Wembanyama,Stephon Castle,10.0,3.481,1.51,-1.015,0.462,1.386,0.153,0.265
-BOS,0.677,Deep two-way,2.426,Jayson Tatum,Neemias Queta,9.9,1.836,1.252,-0.867,0.504,0.796,0.228,0.117
-LAL,0.564,Two-star core,1.788,Luka Dončić,Austin Reaves,6.0,3.02,1.302,-0.538,0.454,1.159,0.261,0.15
-HOU,0.397,Deep two-way,2.085,Alperen Sengun,Kevin Durant,9.4,1.969,1.178,-0.693,0.395,1.099,-0.002,0.291
-MIN,0.324,One star and shooters,2.366,Bones Hyland,LaMelo Ball,7.3,1.266,1.132,-0.65,0.388,0.844,-0.03,0.138
-DET,0.217,Deep two-way,2.178,Cade Cunningham,Paul Reed,3.8,2.521,1.82,-0.435,0.4,1.102,0.298,0.256
-MEM,0.152,One star and shooters,2.731,Ty Jerome,Cam Spencer,6.0,2.186,1.923,-0.801,0.433,0.972,0.076,0.377
-DEN,0.143,One star and shooters,3.088,Nikola Jokić,Jamal Murray,-1.1,3.016,1.817,-0.451,0.366,0.916,-0.224,0.062
-ORL,0.118,Deep two-way,1.584,Franz Wagner,Goga Bitadze,0.2,1.901,0.82,-0.334,0.439,0.916,0.115,0.088
-MIA,0.112,One star and shooters,1.608,Giannis Antetokounmpo,Bam Adebayo,2.2,2.866,1.176,-0.698,0.453,0.951,0.017,0.309
-POR,0.105,One star and shooters,2.328,Ja Morant,Deni Avdija,3.4,1.245,1.24,-1.058,0.506,0.988,-0.092,0.14
-OKC,0.103,Deep two-way,3.334,Shai Gilgeous-Alexander,Ajay Mitchell,2.3,2.989,1.014,-0.584,0.352,1.028,0.292,0.371
-NYK,0.102,One star and shooters,2.755,Karl-Anthony Towns,Jalen Brunson,2.7,1.231,1.196,-0.46,0.505,0.698,-0.185,0.153
-DAL,0.09,Deep two-way,2.877,Cooper Flagg,Kyrie Irving,2.0,2.192,1.377,-0.916,0.364,1.246,0.148,0.226
-TOR,0.045,One star and shooters,1.564,Scottie Barnes,Immanuel Quickley,0.7,1.891,0.932,-0.913,0.416,0.709,-0.14,0.238
-ATL,0.036,One star and shooters,2.492,Jalen Johnson,Dyson Daniels,2.3,1.201,0.703,-0.993,0.421,0.696,-0.083,0.285
-CHI,0.029,One star and shooters,2.508,Tre Jones,Josh Giddey,-4.3,1.91,1.029,-1.08,0.479,0.99,-0.278,0.0
-PHI,0.027,One star and shooters,1.726,Tyrese Maxey,LeBron James,-1.2,1.877,1.71,-0.903,0.437,0.744,-0.207,0.222
-PHX,0.022,One star and shooters,3.942,Devin Booker,Khaman Maluach,-0.8,1.08,0.184,-0.351,0.363,0.694,-0.194,0.209
-CLE,0.021,Deep two-way,1.639,Donovan Mitchell,James Harden,-2.3,1.757,1.437,-0.433,0.424,1.065,-0.081,0.238
-IND,0.018,One star and shooters,3.073,Pascal Siakam,Andrew Nembhard,0.0,0.993,0.624,-0.515,0.392,0.806,-0.108,0.291
-GSW,0.009,One star and shooters,3.504,Charles Bassey,Brandin Podziemski,-0.6,0.458,0.381,-1.089,0.469,0.949,0.009,0.281
-LAC,0.007,One star and shooters,3.69,Darius Garland,Brook Lopez,-7.0,1.004,0.328,-1.219,0.488,0.662,-0.136,0.0
-UTA,0.003,One star and shooters,3.099,Jaxson Hayes,Keyonte George,-6.7,1.047,0.82,-1.488,0.447,0.889,-0.231,0.111
-BKN,0.003,One star and shooters,2.425,Day'Ron Sharpe,Julius Randle,-5.5,1.6,0.604,-1.022,0.502,0.92,-0.138,0.32
-NOP,0.003,One star and shooters,3.635,Zion Williamson,Derik Queen,-5.5,1.555,0.426,-0.963,0.332,1.005,-0.076,0.357
-WAS,0.002,One star and shooters,3.056,Anthony Davis,Trae Young,-6.8,1.367,1.362,-1.216,0.418,1.237,-0.14,0.29
-CHA,0.002,Deep two-way,3.009,Coby White,Ryan Kalkbrenner,-5.3,0.972,0.832,-0.824,0.429,1.019,0.053,0.413
-MIL,0.001,One star and shooters,2.667,Ryan Rollins,Brayden Burries,-10.6,1.078,0.554,-0.933,0.44,1.065,-0.147,0.262
-SAC,0.0,One star and shooters,4.016,Darius Acuff Jr.,Domantas Sabonis,-10.9,0.953,0.158,-1.293,0.39,0.703,-0.391,0.261
+SAS,0.765,Two-star core,2.618,Victor Wembanyama,Stephon Castle,10.0,4.172,1.479,-0.869,0.462,1.386,0.1,0.265
+BOS,0.716,Deep two-way,2.025,Jayson Tatum,Paul George,9.9,2.278,1.511,-0.624,0.504,0.796,0.15,0.117
+LAL,0.581,Two-star core,1.968,Luka Dončić,Walker Kessler,6.0,3.788,1.216,-0.486,0.454,1.159,0.232,0.15
+HOU,0.399,Deep two-way,1.981,Alperen Sengun,Reed Sheppard,9.4,1.788,1.237,-0.517,0.395,1.099,0.134,0.291
+MIN,0.28,One star and shooters,1.976,LaMelo Ball,Bones Hyland,7.3,1.758,1.737,-0.683,0.388,0.844,-0.024,0.299
+DET,0.19,Deep two-way,2.145,Cade Cunningham,Paul Reed,3.8,2.403,1.705,-0.254,0.4,1.102,0.39,0.256
+MEM,0.182,One star and shooters,2.047,Ty Jerome,Cam Spencer,6.0,2.152,1.735,-0.799,0.433,0.972,-0.001,0.377
+DEN,0.142,One star and shooters,3.093,Nikola Jokić,Jamal Murray,-1.1,2.966,2.12,-0.599,0.366,0.916,-0.217,0.062
+NYK,0.142,One star and shooters,2.466,Karl-Anthony Towns,Jalen Brunson,2.7,1.78,1.008,-0.262,0.505,0.698,-0.093,0.153
+POR,0.139,One star and shooters,2.123,Deni Avdija,Damian Lillard,3.4,1.486,1.425,-0.988,0.506,0.988,-0.053,0.14
+MIA,0.099,One star and shooters,1.435,Giannis Antetokounmpo,Bam Adebayo,2.2,2.56,1.137,-0.477,0.453,0.951,0.002,0.309
+DAL,0.093,Deep two-way,2.961,Cooper Flagg,Kyrie Irving,2.0,2.071,1.418,-0.847,0.364,1.246,0.217,0.226
+OKC,0.083,Deep two-way,3.442,Shai Gilgeous-Alexander,Alex Caruso,2.3,2.671,0.614,-0.48,0.352,1.028,0.316,0.371
+TOR,0.055,One star and shooters,1.429,Scottie Barnes,Immanuel Quickley,0.7,1.653,1.196,-0.771,0.416,0.709,-0.101,0.238
+ATL,0.046,One star and shooters,2.482,Jalen Johnson,Onyeka Okongwu,2.3,0.955,0.627,-0.819,0.421,0.696,0.011,0.285
+ORL,0.037,Deep two-way,1.678,Franz Wagner,Desmond Bane,0.2,1.324,0.967,-0.112,0.439,0.916,0.111,0.242
+PHI,0.035,One star and shooters,1.477,Tyrese Maxey,LeBron James,-1.2,1.742,1.369,-0.972,0.437,0.744,-0.199,0.222
+CLE,0.023,Deep two-way,1.666,Donovan Mitchell,James Harden,-2.3,1.749,1.476,-0.401,0.424,1.065,-0.003,0.238
+IND,0.019,One star and shooters,3.367,Pascal Siakam,Jalen Slawson,0.0,0.792,0.193,-0.327,0.392,0.806,-0.038,0.291
+CHI,0.017,One star and shooters,3.216,Tre Jones,Josh Giddey,-4.3,0.963,0.682,-0.91,0.479,0.99,-0.237,0.0
+GSW,0.013,One star and shooters,2.995,Yaxel Lendeborg,De'Anthony Melton,-0.6,0.595,0.397,-1.067,0.469,0.949,0.006,0.281
+PHX,0.012,One star and shooters,3.352,Devin Booker,Miles Bridges,-0.8,0.807,0.554,-0.559,0.363,0.694,-0.072,0.357
+LAC,0.009,One star and shooters,3.306,Darius Garland,Brook Lopez,-7.0,0.95,0.705,-1.011,0.488,0.662,-0.093,0.0
+BKN,0.008,One star and shooters,2.406,Day'Ron Sharpe,Mikel Brown Jr.,-5.5,1.303,0.61,-0.704,0.502,0.92,-0.18,0.138
+UTA,0.005,One star and shooters,3.431,Keyonte George,Jaxson Hayes,-6.7,0.876,0.761,-1.641,0.447,0.889,-0.186,0.111
+WAS,0.003,One star and shooters,2.911,Anthony Davis,Trae Young,-6.8,1.364,1.015,-1.253,0.418,1.237,-0.011,0.29
+CHA,0.003,One star and shooters,2.816,Coby White,Grayson Allen,-5.3,1.165,0.699,-0.86,0.429,1.019,0.029,0.413
+NOP,0.003,One star and shooters,3.861,Zion Williamson,Trey Murphy III,-5.5,0.859,0.538,-1.253,0.332,1.005,0.007,0.357
+MIL,0.001,One star and shooters,2.258,Ryan Rollins,Kel'el Ware,-10.6,0.942,0.766,-0.711,0.44,1.065,-0.087,0.262
+SAC,0.001,One star and shooters,4.138,Darius Acuff Jr.,Zach LaVine,-10.9,0.882,0.053,-1.338,0.39,0.703,-0.385,0.261

@@ -13,7 +13,55 @@ import pandas as pd
 from src import config
 from src.contracts import fair_pay, fit_market  # the same curve the surplus used
 
+try:
+    from adjustText import adjust_text
+except ImportError:  # charts still draw, labels just aren't untangled
+    adjust_text = None
+
 COLORS = {"All-NBA tier": "#1f77b4", "Underrated": "#2ca02c", "Overrated": "#d62728", "": "#bbbbbb"}
+
+
+def label_points(ax, xs, ys, names, all_x=None, all_y=None, fontsize=7.5) -> list:
+    """Name some dots without the names colliding.
+
+    adjustText nudges each label away from the other labels and from every
+    dot (all_x, all_y), and draws a thin grey line back to its dot when a
+    label had to move. Call it after fig.tight_layout(), so the layout
+    doesn't shift once labels are placed. Returns the text objects so
+    label_overlaps can check the result.
+    """
+    texts = [ax.text(x, y, n, fontsize=fontsize) for x, y, n in zip(xs, ys, names)]
+    if adjust_text is not None and texts:
+        avoid_x = list(xs) if all_x is None else list(all_x)
+        avoid_y = list(ys) if all_y is None else list(all_y)
+        adjust_text(texts, x=avoid_x, y=avoid_y, target_x=list(xs), target_y=list(ys), ax=ax,
+                    expand=(1.3, 1.8), force_text=(0.5, 0.9), force_static=(0.3, 0.6),
+                    max_move=(30, 30),
+                    arrowprops=dict(arrowstyle="-", color="#888888", lw=0.5))
+    return texts
+
+
+def label_overlaps(fig, texts, ax=None, xs=None, ys=None) -> list:
+    """Pairs of labels whose drawn boxes overlap, plus labels drawn on top
+    of a labelled dot (xs, ys), when given. Should be none."""
+    fig.canvas.draw()
+    r = fig.canvas.get_renderer()
+    boxes = [(t.get_text(), t.get_window_extent(renderer=r)) for t in texts]
+    bad = [(a, b) for i, (a, ba) in enumerate(boxes) for b, bb in boxes[i + 1:] if ba.overlaps(bb)]
+    if ax is not None and xs is not None:
+        pts = ax.transData.transform(np.column_stack([list(xs), list(ys)]))
+        for name, box in boxes:
+            for (px, py), t in zip(pts, texts):
+                if box.contains(px, py):
+                    bad.append((name, f"dot of {t.get_text()}"))
+    return bad
+
+
+def _check_labels(fig, texts, name: str, ax=None, xs=None, ys=None) -> list:
+    bad = label_overlaps(fig, texts, ax, xs, ys)
+    if bad:
+        print(f"  warning: {len(bad)} overlapping labels in {name}: {bad[:3]}")
+    return bad
 
 
 def plot_season(df: pd.DataFrame, season: str) -> None:
@@ -33,10 +81,6 @@ def plot_season(df: pd.DataFrame, season: str) -> None:
         df.nlargest(5, "RESIDUAL"),
         df[df["PPG_Z"] > 0].nsmallest(5, "RESIDUAL"),
     ]).drop_duplicates("PLAYER_ID")
-    for _, r in to_label.iterrows():
-        ax.annotate(r["PLAYER_NAME"], (r["PPG"], r["VALUE"]), fontsize=7.5,
-                    xytext=(4, 3), textcoords="offset points")
-
     ax.axhline(0, color="#999999", lw=0.6, ls=":")
     ax.set_xlabel("Points per game")
     ax.set_ylabel("Value score (z, within season)")
@@ -44,6 +88,9 @@ def plot_season(df: pd.DataFrame, season: str) -> None:
     ax.set_title(f"NBA player value vs scoring, {season}{note}")
     ax.legend(loc="upper left", fontsize=8, frameon=False)
     fig.tight_layout()
+    texts = label_points(ax, to_label["PPG"], to_label["VALUE"], to_label["PLAYER_NAME"],
+                         df["PPG"], df["VALUE"])
+    _check_labels(fig, texts, f"value_vs_ppg_{season}", ax, to_label["PPG"], to_label["VALUE"])
     out = config.OUTPUT_DIR / f"value_vs_ppg_{season}.png"
     fig.savefig(out, dpi=150)
     plt.close(fig)
@@ -57,7 +104,8 @@ def plot_weights() -> None:
     with open(config.WEIGHTS_FILE) as f:
         learned = json.load(f)
     labels = {"pillar_a": "A: scoring efficiency\nfor the load", "pillar_b": "B: playmaking",
-              "pillar_c": "C: rebounds and\nbox-score defense", "pillar_d": "D: tracking and\non/off defense"}
+              "pillar_c": "C: rebounds and\nbox-score defense", "pillar_d": "D: tracking and\nhustle defense",
+              "pillar_e": "E: spacing\n(3s made, shrunk)"}
     x = np.arange(len(config.PILLARS))
     hand = [config.WEIGHTS.get(p, 0) for p in config.PILLARS]
     lw = [learned["weights"][p] for p in config.PILLARS]
@@ -100,9 +148,6 @@ def plot_contracts(df: pd.DataFrame, season: str, market) -> None:
 
     to_label = pd.concat([df.nlargest(8, "SURPLUS_PCT"), df.nsmallest(6, "SURPLUS_PCT"),
                           df.nlargest(3, "VALUE_ADDED")]).drop_duplicates("PLAYER_ID")
-    for _, r in to_label.iterrows():
-        ax.annotate(r["PLAYER_NAME"], (r["CAP_PCT"], r["VALUE_ADDED"]), fontsize=7.5,
-                    xytext=(4, 3), textcoords="offset points")
 
     ax.axhline(0, color="#999999", lw=0.6, ls=":")
     ax.set_xlabel("Salary as % of the salary cap")
@@ -113,6 +158,13 @@ def plot_contracts(df: pd.DataFrame, season: str, market) -> None:
     for side in ["top", "right"]:
         ax.spines[side].set_visible(False)
     fig.tight_layout()
+    # Keep labels off the fair-pay line too: treat points along it as dots.
+    line_x = np.asarray(fair_pay(curve, market))
+    line_y = curve["VALUE_ADDED"].to_numpy()
+    texts = label_points(ax, to_label["CAP_PCT"], to_label["VALUE_ADDED"], to_label["PLAYER_NAME"],
+                         np.r_[df["CAP_PCT"], line_x], np.r_[df["VALUE_ADDED"], line_y])
+    _check_labels(fig, texts, f"value_vs_pay_{season}", ax, to_label["CAP_PCT"],
+                  to_label["VALUE_ADDED"])
     out = config.OUTPUT_DIR / f"value_vs_pay_{season}.png"
     fig.savefig(out, dpi=150)
     plt.close(fig)

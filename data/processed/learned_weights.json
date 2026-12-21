@@ -1,30 +1,32 @@
 {
   "weights": {
-    "pillar_a": 0.322,
-    "pillar_b": 0.275,
-    "pillar_c": 0.09,
-    "pillar_d": 0.313
+    "pillar_a": 0.26,
+    "pillar_b": 0.208,
+    "pillar_c": 0.185,
+    "pillar_d": 0.21,
+    "pillar_e": 0.137
   },
   "raw_coefficients": {
-    "pillar_a": 8.753,
-    "pillar_b": 7.496,
-    "pillar_c": 2.448,
-    "pillar_d": 8.523
+    "pillar_a": 8.152,
+    "pillar_b": 6.53,
+    "pillar_c": 5.797,
+    "pillar_d": 6.578,
+    "pillar_e": 4.278
   },
   "alpha": 0.1,
   "team_seasons": 360,
   "validation": {
     "learned weights": {
-      "rmse": 3.59,
-      "r2": 0.472
+      "rmse": 3.32,
+      "r2": 0.549
     },
     "phase 1 hand weights": {
-      "rmse": 3.73,
-      "r2": 0.432
+      "rmse": 3.53,
+      "r2": 0.49
     },
     "equal weights": {
-      "rmse": 3.61,
-      "r2": 0.469
+      "rmse": 3.33,
+      "r2": 0.548
     },
     "last season's net rating": {
       "rmse": 4.49,

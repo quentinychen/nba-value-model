@@ -4,7 +4,7 @@ the data, a made-up player, or a real player with one number changed.
 Each player is measured against one season's regulars, exactly as the
 pipeline measures that season's real players:
 
-  1. the four pillars, from the same formulas (src/features.py)
+  1. the five pillars, from the same formulas (src/features.py)
   2. a role, from the same K-Means clusters (src/roles.py)
   3. shrinkage toward that role's average, with the k learned in
      src/shrink.py (data/processed/shrinkage.json)
@@ -37,6 +37,7 @@ from src.shrink import role_means, shrink
 # Rates are fractions (a 61.5% true shooting is 0.615), not percentages.
 REQUIRED = {
     "TOTAL_MIN": "minutes played in the season (drives shrinkage)",
+    "MPG": "minutes per game (part of the role: bench creators and star creators are different roles)",
     "TS_PCT": "true shooting %, as a fraction (Advanced: TS%)",
     "USG_PCT": "usage %, as a fraction (Advanced: USG%)",
     "AST_PCT": "assist %, as a fraction (Advanced: AST%)",
@@ -48,6 +49,8 @@ REQUIRED = {
     "BLK_100": "blocks per 100 possessions (Traditional, Per 100 Poss: BLK)",
     "FG3A_RATE": "share of shots that are threes = 3PA / FGA, as a fraction",
     "PAINT_PTS_SHARE": "share of points scored in the paint, as a fraction (Scoring: %PTS Paint)",
+    "FG3A_100": "three-point attempts per 100 possessions (Traditional, Per 100 Poss: 3PA)",
+    "FG3_PCT": "three-point %, as a fraction (Traditional: 3P%)",
 }
 OPTIONAL = {
     "PLAYER_NAME": "a label for the output",
@@ -57,10 +60,9 @@ OPTIONAL = {
                 "(Defense dashboard: DIFF%, sign flipped)",
     "CONTESTS_36": "contested shots per 36 minutes (Hustle)",
     "DEFLECTIONS_36": "deflections per 36 minutes (Hustle)",
-    "ONOFF_DEF": "team defensive rating with him off minus on the court; positive = good",
 }
 FRACTIONS = ["TS_PCT", "USG_PCT", "AST_PCT", "OREB_PCT", "DREB_PCT", "REB_PCT",
-             "FG3A_RATE", "PAINT_PTS_SHARE", "UAST_SHARE"]
+             "FG3A_RATE", "PAINT_PTS_SHARE", "UAST_SHARE", "FG3_PCT"]
 
 
 def check_inputs(players: pd.DataFrame) -> pd.DataFrame:
@@ -78,6 +80,8 @@ def check_inputs(players: pd.DataFrame) -> pd.DataFrame:
                              f"Enter rates as fractions: 61.5% is 0.615.")
     if df[list(REQUIRED)].isna().any().any():
         raise ValueError("Every required column needs a number in every row.")
+    if "FG3M_100" not in players:
+        df["FG3M_100"] = df["FG3A_100"] * df["FG3_PCT"]
     return df
 
 
@@ -144,7 +148,7 @@ def score_players(players: pd.DataFrame, season: str = "2025-26") -> pd.DataFram
 
 
 OUT_COLS = ["PLAYER_NAME", "SEASON", "ROLE", "TOTAL_MIN", "VALUE", "RANK_AMONG_REGULARS", "REGULARS",
-            "PERCENTILE", "RESIDUAL", "LABEL", "pillar_a", "pillar_b", "pillar_c", "pillar_d", "NOTE"]
+            "PERCENTILE", "RESIDUAL", "LABEL"] + config.PILLARS + ["NOTE"]
 
 
 def main() -> pd.DataFrame:

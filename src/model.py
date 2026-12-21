@@ -48,9 +48,9 @@ def score_season(df: pd.DataFrame, weights: dict) -> pd.DataFrame:
 
 LEADERBOARD_COLS = ["RANK", "PLAYER_NAME", "TEAM_ABBREVIATION", "ROLE", "AGE", "GP", "MPG",
                     "TOTAL_MIN", "PPG", "VALUE", "RESIDUAL", "LABEL", "RANK_P1",
-                    "pillar_a", "pillar_b", "pillar_c", "pillar_d",
+                    "pillar_a", "pillar_b", "pillar_c", "pillar_d", "pillar_e",
                     "TS_PCT", "USG_PCT", "AST_PCT", "TOV_PCT", "OREB_PCT", "DREB_PCT",
-                    "STL_100", "BLK_100", "FG3A_RATE", "UAST_SHARE"] + config.DEFENSE_PARTS
+                    "STL_100", "BLK_100", "FG3A_RATE", "UAST_SHARE", "SPACING"] + config.DEFENSE_PARTS + ["ONOFF_DEF"]
 
 
 def main() -> pd.DataFrame:

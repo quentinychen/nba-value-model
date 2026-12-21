@@ -4,17 +4,34 @@
   "sims": 10000,
   "strength": {
     "roster_line": {
-      "intercept": -2.921,
-      "slope": 11.977,
-      "r2": 0.618
+      "intercept": -3.365,
+      "slope": 10.782,
+      "r2": 0.678
     },
     "sigma_game": 14.76,
     "home_margin_100": 3.21,
-    "sigma_prior": 2.58,
-    "k_games": 32.9,
-    "regular_season_noise_sd": 1.65
+    "sigma_prior": 2.27,
+    "k_games": 42.3,
+    "regular_season_noise_sd": 1.65,
+    "rotation_k_current": 33,
+    "rotation_k_finished": 0,
+    "rotation_last_team_only": true,
+    "rotation_tests": {
+      "k=0, last_team_only=False": 0.6344,
+      "k=10, last_team_only=False": 0.6352,
+      "k=20, last_team_only=False": 0.6367,
+      "k=33, last_team_only=False": 0.6379,
+      "k=50, last_team_only=False": 0.6382,
+      "k=82, last_team_only=False": 0.6389,
+      "k=0, last_team_only=True": 0.6336,
+      "k=10, last_team_only=True": 0.6348,
+      "k=20, last_team_only=True": 0.6358,
+      "k=33, last_team_only=True": 0.6365,
+      "k=50, last_team_only=True": 0.6368,
+      "k=82, last_team_only=True": 0.6376
+    }
   },
-  "full_season_sd": 1.38,
+  "full_season_sd": 1.32,
   "win_slope": 0.0293,
   "game_tests": {
     "home court only": {
@@ -28,24 +45,24 @@
       "accuracy": 0.642
     },
     "roster rating": {
-      "log_loss": 0.6494,
-      "brier": 0.2291,
-      "accuracy": 0.624
+      "log_loss": 0.6436,
+      "brier": 0.2263,
+      "accuracy": 0.634
     },
     "blend (strength)": {
-      "log_loss": 0.6377,
-      "brier": 0.2235,
-      "accuracy": 0.655
+      "log_loss": 0.636,
+      "brier": 0.2226,
+      "accuracy": 0.657
     },
     "+ star power": {
-      "log_loss": 0.6351,
-      "brier": 0.2226,
-      "accuracy": 0.637
+      "log_loss": 0.6336,
+      "brier": 0.2218,
+      "accuracy": 0.647
     },
     "+ full roster build": {
-      "log_loss": 0.6379,
-      "brier": 0.2238,
-      "accuracy": 0.646
+      "log_loss": 0.6337,
+      "brier": 0.2219,
+      "accuracy": 0.651
     },
     "coin flip": {
       "log_loss": 0.6931,
@@ -56,36 +73,36 @@
   "game_model": "+ star power",
   "game_alpha": 10,
   "coefficients": {
-    "HOME": 0.3567,
-    "D_STRENGTH": 0.1221,
-    "D_STARS_Z": 0.0901
+    "HOME": 0.3585,
+    "D_STRENGTH": 0.1187,
+    "D_STARS_Z": 0.0965
   },
   "win_chance_examples": {
-    "+0 points, at home": 0.588,
-    "+3 points, at home": 0.673,
-    "+6 points, at home": 0.748,
-    "+10 points, at home": 0.829,
-    "+3 points, away": 0.502,
-    "+6 points, away": 0.593,
-    "+10 points, away": 0.703
+    "+0 points, at home": 0.589,
+    "+3 points, at home": 0.671,
+    "+6 points, at home": 0.745,
+    "+10 points, at home": 0.824,
+    "+3 points, away": 0.499,
+    "+6 points, away": 0.587,
+    "+10 points, away": 0.696
   },
   "series": {
     "series": 195,
     "home_court_team_won": 0.723,
-    "log_loss": 0.5384,
+    "log_loss": 0.5298,
     "log_loss_home_rate": 0.59,
-    "favourite_won": 0.708
+    "favourite_won": 0.703
   },
   "backtest": {
     "seasons": 13,
-    "title_log_loss": 1.689,
+    "title_log_loss": 1.587,
     "title_log_loss_equal_odds": 2.773,
-    "avg_title_chance_of_champion": 0.297,
-    "favourite_won": 7,
-    "champion_rank_median": 1.0,
-    "all_rounds_brier": 0.1055,
+    "avg_title_chance_of_champion": 0.316,
+    "favourite_won": 6,
+    "champion_rank_median": 2.0,
+    "all_rounds_brier": 0.1022,
     "all_rounds_brier_equal_odds": 0.1514
   },
   "current_games_played": 27,
-  "agreement_with_phase4": 0.879
+  "agreement_with_phase4": 0.925
 }

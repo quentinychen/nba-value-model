@@ -1,0 +1,5 @@
+# Copy to data/external/rotation_overrides.csv to use. One row per player whose
+# minutes you know better than the data does (long injuries, returns, trades).
+# MPG = projected minutes per game from now on; 0 = out for the season.
+PLAYER_NAME,TEAM,MPG
+Anthony Edwards,MIN,35

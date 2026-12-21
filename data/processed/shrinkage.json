@@ -2,25 +2,31 @@
   "pillar_a": {
     "k": 1000,
     "prior": "role average",
-    "error": 0.7439,
-    "error_no_shrink": 0.9901
+    "error": 0.7213,
+    "error_no_shrink": 0.9806
   },
   "pillar_b": {
     "k": 500,
     "prior": "role average",
-    "error": 0.2779,
+    "error": 0.2747,
     "error_no_shrink": 0.3224
   },
   "pillar_c": {
     "k": 250,
     "prior": "role average",
-    "error": 0.0752,
+    "error": 0.075,
     "error_no_shrink": 0.0805
   },
   "pillar_d": {
     "k": 500,
     "prior": "role average",
-    "error": 0.1544,
-    "error_no_shrink": 0.2006
+    "error": 0.1794,
+    "error_no_shrink": 0.2444
+  },
+  "pillar_e": {
+    "k": 250,
+    "prior": "role average",
+    "error": 0.1958,
+    "error_no_shrink": 0.2054
   }
 }

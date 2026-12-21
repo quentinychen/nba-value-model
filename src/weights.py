@@ -25,10 +25,26 @@ from sklearn.linear_model import Ridge
 from src import config
 
 
+def roster_minutes(raw: pd.DataFrame) -> pd.DataFrame:
+    """Minutes per player per team-season.
+
+    A traded player counts for each team only by the minutes he played
+    there (from data/processed/player_team_minutes.parquet, built from the
+    on/off files). Without that file, fall back to the player table, which
+    puts all of a traded player's minutes on his last team.
+    """
+    path = config.PROCESSED_DIR / "player_team_minutes.parquet"
+    if path.exists():
+        return pd.read_parquet(path)[["SEASON", "TEAM_ID", "PLAYER_ID", "TEAM_MIN"]]
+    print("No player_team_minutes.parquet: traded players count fully for their last team.")
+    return raw[["SEASON", "TEAM_ID", "PLAYER_ID", "TOTAL_MIN"]].rename(
+        columns={"TOTAL_MIN": "TEAM_MIN"})
+
+
 def team_table(feats: pd.DataFrame, raw: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFrame:
     """One row per team-season: minutes-weighted roster averages of last
     season's pillars, this season's net rating and last season's net rating."""
-    raw = raw.copy()
+    raw = roster_minutes(raw)
     raw["YEAR"] = raw["SEASON"].str[:4].astype(int)
     f = feats[["PLAYER_ID", "SEASON"] + config.PILLARS].copy()
     f["YEAR"] = f["SEASON"].str[:4].astype(int) + 1  # last season's score, lined up with this season
@@ -43,7 +59,7 @@ def team_table(feats: pd.DataFrame, raw: pd.DataFrame, teams: pd.DataFrame) -> p
         roster[p] = roster[p].fillna(roster["YEAR"].map(fringe_mean[p]))
 
     roster = roster.dropna(subset=config.PILLARS)  # first season has no "last season"
-    roster["W"] = roster["TOTAL_MIN"]
+    roster["W"] = roster["TEAM_MIN"]
     agg = roster.groupby(["SEASON", "TEAM_ID"]).apply(
         lambda g: pd.Series({p: np.average(g[p], weights=g["W"]) for p in config.PILLARS}
                             | {"TEAM_MIN": g["W"].sum()}),
@@ -82,7 +98,7 @@ def main() -> dict:
     df = team_table(feats, raw, teams)
     df = df[df["SEASON"] != config.CURRENT_SEASON].reset_index(drop=True)  # target not final yet
     print(f"{len(df)} team-seasons from {df['SEASON'].min()} to {df['SEASON'].max()}")
-    # Last team only: traded players' minutes all count for their final team.
+    # Traded players are split by the minutes they played for each team.
     print(f"Roster minutes per team-season: median {df['TEAM_MIN'].median():.0f} "
           f"(a full season is about {48 * 5 * 82})")
     y = df["NET_RATING"].values
