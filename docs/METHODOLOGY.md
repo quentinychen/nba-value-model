@@ -29,7 +29,7 @@ How each part of the model works, where the data comes from, and what it can't d
    - **Matching salaries to players:** by the source's own id crosswalk, then by normalized name within a season (accents, punctuation and Jr./III suffixes removed, plus a short alias list), then by team + surname + first initial, then by reusing a match from another season. 97.6% of graded player-seasons get a salary; the rest are gaps in the source (see [Limits](#limits)).
    - **Value added** = (value score − replacement level) × minutes ÷ (games × 48). Replacement level is the median value of minimum-salary players that season: what any team can sign at any time for the least money.
    - **Market curve:** isotonic regression (the best-fitting curve that only goes up) of salary on value added, fit on veteran and minimum contracts from completed seasons. Rookie-scale pay is set by draft slot, so it's left out. Held out one season at a time, it explains 43% of pay differences; the value score alone, ignoring minutes, explains 39%.
-   - **Fair pay** is that curve with its bottom moved to the minimum salary, because the market pays even replacement-level veterans about 4.6% of the cap for past seasons. The top stays where the market pays its best players. **Surplus** = fair pay − actual salary.
+   - **Fair pay** is that curve with its bottom moved to the minimum salary, because the market pays even replacement-level veterans about 4.6% of the cap for past seasons. The top stays where the market pays its best players. **Surplus** = fair pay − actual salary. This choice matters: with the bottom left at 4.6%, the average veteran surplus goes from −3.8% to about −1.4% of the cap, and the share of veterans who beat fair pay goes from 28% to 47%.
 
 10. **Championship archetypes:**
     - **Playoff results:** `LeagueGameLog` with season type Playoffs, one call per completed season. A playoff game id holds the round (`0042400315` is round 3, the conference finals), so each team's furthest round and the champion come straight from the game list.
@@ -77,6 +77,20 @@ Each change was benchmarked on its own before the next one was made, on three ou
 | 3c | No on/off part in pillar D | 3.32 / 0.549 | 0.611 | 0.6344 | yes: McConnell → 55th |
 | 4 | Simulator: traded-away players dropped from rotations; in-season minutes blend; overrides file | 3.32 / 0.549 | 0.611 | 0.6336 | yes |
 
+Rank correlation with DARKO, season by season:
+
+| DARKO Spearman by season | Points per game | Before upgrade | Now |
+|---|---|---|---|
+| 2021-22 | 0.42 | 0.50 | **0.56** |
+| 2022-23 | 0.47 | 0.60 | **0.66** |
+| 2023-24 | 0.48 | 0.57 | **0.63** |
+| 2024-25 | 0.45 | 0.57 | **0.63** |
+| 2025-26 | 0.44 | 0.49 | **0.57** |
+
+Simulator backtest over the upgrade: title log loss 1.689 → 1.587 and every-round Brier 0.1055 → 0.1022.
+
+Because DARKO agreement and the other two measures decided which changes were kept, the final numbers on them are probably slightly flattering. They are not a fully independent test.
+
 Why the spacing pillar helped so much: the old pillars rewarded high usage (A), assists (B) and defense measured mostly by contests (D), so a low-usage shooter's main contribution was invisible. Once spacing counts, the team model gives it 14% of the weight on its own, and both measures improve together. Self-creation and on/off defense were removed because, with spacing in, each one made both measures worse: self-creation double-counted usage and docked catch-and-shoot players for being assisted, and on/off defense mostly measures the lineups a player shares.
 
 Why minutes in the roles and not a minutes-adjusted prior: shrinkage's prior is chosen by how well it predicts the same players next season. A bench playmaker's per-minute numbers are genuinely stable from year to year (McConnell's playmaking rate is elite every season), so a prior that knows his minutes barely helps that test. Putting minutes into the roles changes *who he is compared with*, which also changes what the team model and DARKO see.
@@ -86,7 +100,7 @@ Why minutes in the roles and not a minutes-adjusted prior: shrinkage's prior is 
 - **[stats.nba.com](https://www.nba.com/stats)** via the [nba_api](https://github.com/swar/nba_api) package: all player and team statistics. Downloads are cached in `data/raw/` and not committed.
 - **Salaries:** the public [gabriel1200/site_Data](https://github.com/gabriel1200/site_Data) repository, which collects team payrolls and current contracts from [Spotrac](https://www.spotrac.com/nba/). The files are downloaded to `data/external/salaries/` and not committed; the repo publishes only salary as % of the cap and its own results. Salary cap figures are from the NBA's yearly announcements ([2026-27](https://pr.nba.com/2026-27-salary-cap/)); minimum salaries from [SalarySwish](https://www.salaryswish.com/minimum-salary-faq).
 - **Draft history:** `DraftHistory` from stats.nba.com, for rookie-scale tags.
-- **[DARKO](https://www.darko.app)**, by Kostya Medvedovsky: the benchmark used to validate the score. DARKO's files were downloaded by hand, are used locally for checks only and are not redistributed here; only summary results (rank correlations) are published.
+- **[DARKO](https://www.darko.app)**, by Kostya Medvedovsky: the benchmark the score is compared with, also used to choose between model versions. DARKO's files were downloaded by hand, are used locally only and are not redistributed here; only summary results (rank correlations) are published.
 
 ## Limits
 
