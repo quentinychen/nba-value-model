@@ -1,25 +1,50 @@
 # NBA Player Value Model
 
-A Python pipeline that grades every NBA player from 2013–14 to 2026–27 on a single value score built from box-score, tracking, and on/off data—with weights learned from next-season team net rating. Beyond player rankings, it evaluates contract surplus, championship roster archetypes, next-season trajectories, and 10,000-season playoff title odds.
+A personal project I built because I wanted to know what NBA players are really worth, beyond how many points they score. I grade every regular from 2013–14 to 2026–27 with one value score, then use it to ask who is underpaid, how contenders are built, who might improve next season and who could win the title.
 
-> **TL;DR — Headline Findings**
-> * **2025–26 Top Players:** Nikola Jokić is #1, with Victor Wembanyama #2 once tracking defense and three-point spacing are included; Luka Dončić and Shai Gilgeous-Alexander are a hair behind at #3 and #4.
-> * **Contract Efficiency:** Across 13 seasons, veteran deals cost ~4% of the cap more than their on-court value (only about 1 in 4 beat fair pay), while minimum contracts beat fair pay 87% of the time.
-> * **Title Contenders:** "Two-star core" rosters win titles at the best rate (5 of 13 conference finalists), though regular-season net rating + top-end star power drives most predictive accuracy.
-> * **2026–27 Title Odds (~27 games in):** Boston (29%, 20–8, strength +6.0) and San Antonio (28%, 23–6, strength +5.6) are nearly level, followed by the Lakers (17%).
+> **What I found**
+> * **2025–26 top players:** Nikola Jokić is #1 and Victor Wembanyama #2. Luka Dončić and Shai Gilgeous-Alexander are just behind.
+> * **Contracts:** Minimum deals are the best bargains: 87% of them beat what I estimate as fair pay. Veteran deals usually cost more than that season's play was worth, but how much more depends on how you define fair pay.
+> * **Contenders:** Teams built around two stars won the title most often (5 of 13 that reached the conference finals), but that's too few teams to be sure.
+> * **2026–27 title odds (~27 games in):** Boston (29%) and San Antonio (28%) are nearly level, followed by the Lakers (17%).
 
 ---
 
 ## Contents
 
 * [Quickstart](#quickstart)
-* [Player Value (2025–26)](#player-value-2025-26)
+* [How the Score Works](#how-the-score-works)
+* [Player Value (2025–26)](#player-value-202526)
 * [Contract Value](#contract-value)
 * [Championship Archetypes](#championship-archetypes)
 * [Next-Season Projections](#next-season-projections)
-* [Playoff Simulator (2026–27)](#playoff-simulator-2026-27)
+* [Playoff Simulator (2026–27)](#playoff-simulator-202627)
 * [Validation & Limits](#validation--limits)
 * **Deep Dives:** [Full Usage & Custom Scoring (`docs/USAGE.md`)](docs/USAGE.md) · [Methodology (`docs/METHODOLOGY.md`)](docs/METHODOLOGY.md)
+
+---
+
+## How the Score Works
+
+Each player gets a grade in five areas, which I call **pillars**:
+
+| Pillar | What it asks | Weight (rounded) |
+|---|---|---|
+| A. Scoring efficiency | Does he score efficiently for how much of the offense he carries? | 26% |
+| B. Playmaking | Does he set up teammates without turning the ball over? | 21% |
+| C. Rebounding | Does he win rebounds, and get steals and blocks? | 19% |
+| D. Defense | Do opponents shoot worse against him, and does he contest and deflect shots and passes? | 21% |
+| E. Spacing | Does he make enough threes that defenders have to stay close? | 14% |
+
+The weighted total is the **value score**. Zero is an average regular that season, +1 is clearly above average, and +2 or more is star level.
+
+- **Where the weights come from:** I let the data pick them, by checking which pillars best predict a team's results the next season. It turned out that weighting all five equally predicts almost exactly as well (R² 0.548 against 0.549), so don't read much into the exact percentages.
+- **Shrinkage:** a player with few minutes can look great or terrible by luck, so I pull his numbers toward the average for players in a similar role. The fewer the minutes, the stronger the pull.
+- **DARKO:** a respected public NBA player rating that I compare my rankings with.
+
+The full version is in [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+
+![Hand-set vs learned pillar weights](outputs/pillar_weights.png)
 
 ---
 
@@ -68,7 +93,7 @@ python run_all.py
 
 ![Value vs points per game, 2025-26](outputs/value_vs_ppg_2025-26.png)
 
-Each dot is a player with enough minutes. The black line is the value you would expect from a player's scoring alone; green dots sit well above it (underrated by points), red dots well below it (overrated by points).
+Each dot is a player with enough minutes. The black line is the value you would expect from a player's scoring alone; green dots sit well above it (underrated by points), red dots well below it (overrated by points). Blue dots have a value score of 2 or more. The chart calls them "All-NBA tier", but that's only a score cutoff: Paul Reed makes it on 904 minutes.
 
 **Top 10 by value:** Nikola Jokić, Victor Wembanyama, Luka Dončić, Shai Gilgeous-Alexander, Kawhi Leonard, Jamal Murray, Cade Cunningham, Tyrese Maxey, Stephen Curry, LaMelo Ball.
 
@@ -89,7 +114,8 @@ The 2026-27 leaderboard is in [outputs/](outputs/). About 27 games in, each play
 
 Each dot is a graded player, placed by salary (% of the cap) and **value added**: his value score above a minimum-salary player, times the share of the season he was on the court. The black line is **fair pay** for that much value. Dots left of the line are bargains; dots right of it cost more than they gave.
 
-- **Veterans are paid for the past.** Across 13 completed seasons, veteran contracts cost about 4% of the cap more than their production that season was worth, and only 28% beat fair pay. Minimum deals beat it 87% of the time.
+- **Veterans usually cost more than they gave that season, but the size depends on my definition of fair pay.** I assume a replacement-level player is worth only a minimum salary, because any team can sign one for that. Across 13 completed seasons, veteran contracts then cost about 4% of the cap more than they were worth, and 28% beat fair pay. Teams actually pay replacement-level players about 4.6% of the cap. Measured against that, the gap shrinks to about 1.4%, and 47% beat fair pay.
+- **Minimum deals are the best bargains.** 87% of them beat fair pay.
 - **Rookie deals are a coin flip that pays off big.** 61% of rookie-scale players play above replacement level, and 79% of those are bargains. In 2025-26, Victor Wembanyama, Donovan Clingan and Jalen Duren were each worth 13 to 17% of the cap more than they were paid.
 - **Best veteran deals in 2025-26:** Ryan Rollins (MIL) gave the value of a 22%-of-cap player for 2.6%. Cam Spencer (MEM), Neemias Queta (BOS) and Sandro Mamukelashvili (TOR) were close behind.
 - **Worst deals are mostly injuries.** Anthony Davis, Jayson Tatum and Joel Embiid played well when healthy, but max salaries for 500 to 1,200 minutes can't pay off. Zach LaVine and Khris Middleton are the exceptions: they played most of the season at or below replacement level.
@@ -181,27 +207,9 @@ The simulator plays out the rest of the regular season, the play-in and the play
 
 ## Validation & Limits
 
-Every model is trained on all seasons but one and scored on the season it never saw. The December 2026 upgrade was benchmarked one change at a time, and only changes that held or improved every metric were kept:
+Every model is trained on all seasons but one and scored on the season it never saw. In December 2026 I tested a round of upgrades one at a time, and they improved how well the score predicts next season's team results (R² 0.472 to 0.549). The step-by-step tables are in [docs/METHODOLOGY.md](docs/METHODOLOGY.md#the-december-2026-upgrade).
 
-| Change (cumulative) | Team net rating RMSE | R² | DARKO Spearman (5-season mean) | Playoff game log loss |
-|---|---|---|---|---|
-| Before the upgrade | 3.59 | 0.472 | 0.545 | 0.6351 |
-| + traded players split by minutes per team | 3.54 | 0.488 | 0.547 | 0.6349 |
-| + playing time in role clustering (bench creators get their own role) | 3.45 | 0.514 | 0.565 | not rerun |
-| + spacing pillar, no self-creation credit, no on/off in defense | **3.32** | **0.549** | **0.611** | 0.6344 |
-| + simulator rotations (traded-away players dropped, in-season minutes blend) | 3.32 | 0.549 | 0.611 | **0.6336** |
-
-| DARKO Spearman by season | Points per game | Before upgrade | Now |
-|---|---|---|---|
-| 2021-22 | 0.42 | 0.50 | **0.56** |
-| 2022-23 | 0.47 | 0.60 | **0.66** |
-| 2023-24 | 0.48 | 0.57 | **0.63** |
-| 2024-25 | 0.45 | 0.57 | **0.63** |
-| 2025-26 | 0.44 | 0.49 | **0.57** |
-
-Simulator backtest over the upgrade: title log loss 1.689 → 1.587 and every-round Brier 0.1055 → 0.1022. The learned weights are now A (efficiency for the load) 26%, B (playmaking) 21%, C (rebounding) 19%, D (defense) 21%, E (spacing) 14%.
-
-![Hand-set vs learned pillar weights](outputs/pillar_weights.png)
+My rankings agree with DARKO better than points per game does in all five seasons I checked (average rank correlation 0.61, against 0.45). DARKO isn't a fully independent test, though: I also used it to decide which upgrades to keep, so that number is probably a little flattering.
 
 **Top limits** (full list in [docs/METHODOLOGY.md](docs/METHODOLOGY.md#limits)):
 
@@ -219,6 +227,6 @@ Simulator backtest over the upgrade: title log loss 1.689 → 1.587 and every-ro
 
 ## Credits and License
 
-Player data from [stats.nba.com](https://www.nba.com/stats) via [nba_api](https://github.com/swar/nba_api). Benchmark: [DARKO](https://www.darko.app) by Kostya Medvedovsky; DARKO's files are used locally for validation only and are not redistributed here. Salaries from [gabriel1200/site_Data](https://github.com/gabriel1200/site_Data), collected from Spotrac. Full sources are in [docs/METHODOLOGY.md](docs/METHODOLOGY.md#data-sources).
+Player data from [stats.nba.com](https://www.nba.com/stats) via [nba_api](https://github.com/swar/nba_api). Benchmark: [DARKO](https://www.darko.app) by Kostya Medvedovsky; I used DARKO's files locally to compare rankings and to choose between model versions. They are not redistributed here. Salaries from [gabriel1200/site_Data](https://github.com/gabriel1200/site_Data), collected from Spotrac. Full sources are in [docs/METHODOLOGY.md](docs/METHODOLOGY.md#data-sources).
 
 Code is released under the [MIT License](LICENSE). NBA data belongs to the NBA; DARKO data belongs to its author; salary data belongs to its collectors.
